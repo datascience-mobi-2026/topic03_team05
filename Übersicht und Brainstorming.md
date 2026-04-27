@@ -12,7 +12,8 @@
 - Hinterlegte Quellen: müssen diese in dem Proposal ausnahmslos beiinhaltet werden? Es gibt keine Biologischen Quellen zu colon adenocarcinoma müssen/können wir eigene Quellen und verwenden? Was sollte eher beinhaltet werden?
   
 ## Notizen:
-### Jan:A quick scan turns up a fairly coherent picture: in colon adenocarcinoma, DNA methylation is not just a marker of the disease; it is part of how the tumor develops and how it is classified. The main pattern is a split between global hypomethylation, which can destabilize the genome, and focal promoter hypermethylation, which silences tumor suppressor genes and other control genes. Reviews in colorectal cancer describe this as a core epigenetic mechanism in tumor progression, with methylation changes appearing even in tumor-adjacent, histologically normal-appearing mucosa. [^1][^2]
+### Jan:
+A quick scan turns up a fairly coherent picture: in colon adenocarcinoma, DNA methylation is not just a marker of the disease; it is part of how the tumor develops and how it is classified. The main pattern is a split between global hypomethylation, which can destabilize the genome, and focal promoter hypermethylation, which silences tumor suppressor genes and other control genes. Reviews in colorectal cancer describe this as a core epigenetic mechanism in tumor progression, with methylation changes appearing even in tumor-adjacent, histologically normal-appearing mucosa. [^1][^2]
 
 One important subtype is the CpG island methylator phenotype, or CIMP: tumors in this group show concordant hypermethylation across many promoter CpG islands and tend to track with proximal colon location, microsatellite instability, BRAF mutation, and distinct precursor lesions. One genome-wide study found that CIMP colon cancers had an additional set of sites that were hypermethylated almost entirely at CpG islands, which supports the idea that this is a real biological subtype rather than just noisy methylation. [^2][^1][^3]
 
