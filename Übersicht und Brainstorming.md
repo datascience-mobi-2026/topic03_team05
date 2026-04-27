@@ -21,7 +21,7 @@ The functional consequence is gene silencing. A study comparing adenomas, cancer
 Clinically, this matters because methylation patterns can help with early detection and classification. One biomarker panel reached 94% sensitivity for colorectal cancers and 93% for adenomas with 98% specificity in a validation study, and a 2023 epigenome-wide analysis reported that methylation markers could separate normal, adenoma, and carcinoma tissues with very high accuracy. [^6]
 
 So the connection is threefold: DNA methylation helps drive colon adenocarcinoma biology, it defines biologically distinct tumor subtypes like CIMP, and it provides a source of diagnostic and prognostic biomarkers. This is an initial search, so a deeper pass could add more on specific genes, prognosis, or stool/blood test performance.
-
+-> Gibt es Korrealtion zwischen Methylation patterns und bestimmten Kategorien aus dem sample sheeet z.B Korrelation von Metylation zu Deceased patients oder Ethnie?
 [^1]: Bae et al., 2013. Epigenetic alterations in colorectal cancer: the CpG island methylator phenotype. Histology and Histopathology.
 
 [^2]: Kim et al., 2010. DNA methylation markers in colorectal cancer. Cancer Metastasis Review.
@@ -33,7 +33,7 @@ So the connection is threefold: DNA methylation helps drive colon adenocarcinoma
 [^5]: Bazzocco et al., 2021. Identification of ZBTB18 as a novel colorectal tumor suppressor gene through genome-wide promoter hypermethylation analysis. Clinical Epigenetics.
 
 [^6]: Janssens et al., 2023. Epigenome-wide methylation analysis of colorectal carcinoma, adenoma and normal tissue reveals novel biomarkers addressing unmet clinical needs. Clinical Epigenetics.
--> Gibt es Korrealtion zwischen Methylation patterns und bestimmten Kategorien aus dem sample sheeet z.B Korrelation von Metylation zu Deceased patients oder Ethnie?
+
 
 ### Mustafa:
 
