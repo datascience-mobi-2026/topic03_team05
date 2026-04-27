@@ -7,9 +7,11 @@
 - [RnBeads 2.0: comprehensive analysis of DNA methylation data](https://github.com/datascience-mobi-2026/topic03_team05/blob/68caa896ba9f31f359f10e5b2c844c3202500ba2/comprehensive%20analysis%20of%20methylation%20data.pdf)
 
 ## Fragen:
-- Wir haben zwei Datasets: Eins davon Infos zu Sampels und das andere Methylierungsdaten? Wir müssen schon beides berücksichtigen?
-- Englisch oder Deutsch?
-- Hinterlegte Quellen: müssen diese in dem Proposal ausnahmslos beiinhaltet werden? Es gibt keine Biologischen Quellen zu colon adenocarcinoma müssen/können wir eigene Quellen und verwenden? Was sollte eher beinhaltet werden?
+- Datensätze: Wir haben zwei Datensätze: einen mit Sample-/klinischen Informationen und einen mit DNA-Methylierungsdaten. Sollen im Project Proposal bereits beide Datensätze berücksichtigt und miteinander verknüpft werden, oder reicht es in dieser Phase, sich zunächst auf einen Datensatz zu konzentrieren?
+- Sprache: Soll das Project Proposal beziehungsweise die Präsentation auf Englisch oder auf Deutsch erstellt werden?
+- Vorgegebene Literatur: Wird erwartet, dass die bereitgestellten Literaturquellen im Proposal in jedem Fall verwendet werden, oder dienen sie eher als Einstieg bzw. Orientierung?
+- Eigene Literaturquellen: Da die bereitgestellten Quellen vor allem methodische Aspekte behandeln: Dürfen bzw. sollen wir zusätzlich eigene externe Literaturquellen zum biologischen Hintergrund von Colon adenocarcinoma recherchieren und einbeziehen?
+- Schwerpunkt im Proposal: Welche Gewichtung würden Sie empfehlen: eher methodische Literatur (Analyseverfahren, Tools, Plattformen) oder eher tumorspezifische biologische Literatur zu Colon adenocarcinoma?
   
 ## Notizen:
 ### Jan:
