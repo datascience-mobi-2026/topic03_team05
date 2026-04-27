@@ -33,7 +33,7 @@ So the connection is threefold: DNA methylation helps drive colon adenocarcinoma
 [^5]: Bazzocco et al., 2021. Identification of ZBTB18 as a novel colorectal tumor suppressor gene through genome-wide promoter hypermethylation analysis. Clinical Epigenetics.
 
 [^6]: Janssens et al., 2023. Epigenome-wide methylation analysis of colorectal carcinoma, adenoma and normal tissue reveals novel biomarkers addressing unmet clinical needs. Clinical Epigenetics.
-
+-> Gibt es Korrealtion zwischen Methylation patterns und bestimmten Kategorien aus dem sample sheeet z.B Korrelation von Metylation zu Deceased patients oder Ethnie?
 
 ### Mustafa:
 
