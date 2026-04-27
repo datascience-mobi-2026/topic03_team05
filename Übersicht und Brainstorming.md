@@ -12,7 +12,27 @@
 - Hinterlegte Quellen: müssen diese in dem Proposal ausnahmslos beiinhaltet werden? Es gibt keine Biologischen Quellen zu colon adenocarcinoma müssen/können wir eigene Quellen und verwenden? Was sollte eher beinhaltet werden?
   
 ## Notizen:
-### Jan:
+### Jan:A quick scan turns up a fairly coherent picture: in colon adenocarcinoma, DNA methylation is not just a marker of the disease; it is part of how the tumor develops and how it is classified. The main pattern is a split between global hypomethylation, which can destabilize the genome, and focal promoter hypermethylation, which silences tumor suppressor genes and other control genes. Reviews in colorectal cancer describe this as a core epigenetic mechanism in tumor progression, with methylation changes appearing even in tumor-adjacent, histologically normal-appearing mucosa. [^1][^2]
+
+One important subtype is the CpG island methylator phenotype, or CIMP: tumors in this group show concordant hypermethylation across many promoter CpG islands and tend to track with proximal colon location, microsatellite instability, BRAF mutation, and distinct precursor lesions. One genome-wide study found that CIMP colon cancers had an additional set of sites that were hypermethylated almost entirely at CpG islands, which supports the idea that this is a real biological subtype rather than just noisy methylation. [^2][^1][^3]
+
+The functional consequence is gene silencing. A study comparing adenomas, cancers, and normal tissue found promoter hypermethylation in genes such as APC, ATM, HLTF, MGMT, and hMLH1, with methylation already present early in the adenoma-carcinoma sequence. [^4] Another cohort of colon adenocarcinoma patients found promoter methylation of hMLH1, MGMT, APC, and CDH1 in early tumor formation, and linked methylation patterns to more advanced stage, poor differentiation, and metastasis.  More recent work still points the same way: higher overall methylation was associated with MSI, faster proliferation, and absence of APC mutations, and a methylation-silenced gene, ZBTB18, behaved like a tumor suppressor when reintroduced into colon cancer cells. [^5]
+
+Clinically, this matters because methylation patterns can help with early detection and classification. One biomarker panel reached 94% sensitivity for colorectal cancers and 93% for adenomas with 98% specificity in a validation study, and a 2023 epigenome-wide analysis reported that methylation markers could separate normal, adenoma, and carcinoma tissues with very high accuracy. [^6]
+
+So the connection is threefold: DNA methylation helps drive colon adenocarcinoma biology, it defines biologically distinct tumor subtypes like CIMP, and it provides a source of diagnostic and prognostic biomarkers. This is an initial search, so a deeper pass could add more on specific genes, prognosis, or stool/blood test performance.
+
+[^1]: Bae et al., 2013. Epigenetic alterations in colorectal cancer: the CpG island methylator phenotype. Histology and Histopathology.
+
+[^2]: Kim et al., 2010. DNA methylation markers in colorectal cancer. Cancer Metastasis Review.
+
+[^3]: Xu et al., 2012. Unique DNA methylome profiles in CpG island methylator phenotype colon cancers. Genome Research.
+
+[^4]: Bai et al., 2004. Promoter hypermethylation of tumor‐related genes in the progression of colorectal neoplasia. International Journal of Cancer.
+
+[^5]: Bazzocco et al., 2021. Identification of ZBTB18 as a novel colorectal tumor suppressor gene through genome-wide promoter hypermethylation analysis. Clinical Epigenetics.
+
+[^6]: Janssens et al., 2023. Epigenome-wide methylation analysis of colorectal carcinoma, adenoma and normal tissue reveals novel biomarkers addressing unmet clinical needs. Clinical Epigenetics.
 
 
 ### Mustafa:
