@@ -38,7 +38,14 @@ So the connection is threefold: DNA methylation helps drive colon adenocarcinoma
 [^6]: Janssens et al., 2023. Epigenome-wide methylation analysis of colorectal carcinoma, adenoma and normal tissue reveals novel biomarkers addressing unmet clinical needs. Clinical Epigenetics.
 
 
-### Mustafa:
+### Mustafa:  
+**Data basierte Beobachtungen:**  
+-methylation data von 485577 Basen der verschiedenen 60 Samples  
+
+
+**Was ich untersuchen würde:**  
+Wir haben 60 samples. 30 davon aus Primary solid Tumor und die anderen 30 aus Solid Tissue Normal -> Wie unterscheiden sich die methylierungsmuster zwischen diese beiden Typen von Samples? **Normal vs. Tumor**? Wo gibt es ich im vergleich eine hypermethylation bzw. eine hypomethylation? Was biologische Folge basierend auf diese unterschiede?  
+
 **- Analysing and interpreting DNA methylation data:**  
 5mC is the most common form of DNA methylation -> affects CpGs  
 high levles of 5mC in CpGs -> transcriptional repression  
