@@ -12,7 +12,7 @@
 - Vorgegebene Literatur: Wird erwartet, dass die bereitgestellten Literaturquellen im Proposal in jedem Fall verwendet werden, oder dienen sie eher als Einstieg bzw. Orientierung?
 - Eigene Literaturquellen: Da die bereitgestellten Quellen vor allem methodische Aspekte behandeln: Dürfen bzw. sollen wir zusätzlich eigene externe Literaturquellen zum biologischen Hintergrund von Colon adenocarcinoma recherchieren und einbeziehen?
 - Schwerpunkt im Proposal: Welche Gewichtung würden Sie empfehlen: eher methodische Literatur (Analyseverfahren, Tools, Plattformen) oder eher tumorspezifische biologische Literatur zu Colon adenocarcinoma?
-- Wie wichtig ist es zu wissen welche Methode für die methylation data benutzt wurde also normales Bisulphite sequencing oder Illumina sequencing 
+- Wie wichtig ist es zu wissen welche Methode für die methylation data benutzt wurde also normales Bisulphite sequencing oder Illumina sequencing, EPIC Assay. Wenn es so ist was wurde benutzt und wie findet man es heraus 
   
 ## Notizen:
 ### Jan:
