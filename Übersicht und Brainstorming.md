@@ -40,7 +40,10 @@ So the connection is threefold: DNA methylation helps drive colon adenocarcinoma
 
 ### Mustafa:  
 **Data basierte Beobachtungen:**  
--methylation data von 485577 Basen der verschiedenen 60 Samples  
+- methylation data von 485577 Basen der verschiedenen 60 Samples   
+- cg ... IDs = CpG-Messstelle (Zeilen)
+- TCGA Samples ID = "Fingerabdruck" einer Gewebeprobe (Spalten)
+- Inhalt der data matrix bestehend aus eine skala zwischen 0 und 1 (0= nicht methyliert, 1= vollständig methyliert). Dabei handelt es sich, um einen Beta-Wert, welcher den geschätzten Methylierungsgrad einer CpG-Stelle in der jeweiligen Probe angibt.
 
 
 **Was ich untersuchen würde:**  
