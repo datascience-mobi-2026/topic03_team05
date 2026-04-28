@@ -25,6 +25,7 @@ Clinically, this matters because methylation patterns can help with early detect
 
 So the connection is threefold: DNA methylation helps drive colon adenocarcinoma biology, it defines biologically distinct tumor subtypes like CIMP, and it provides a source of diagnostic and prognostic biomarkers. This is an initial search, so a deeper pass could add more on specific genes, prognosis, or stool/blood test performance.
 **-> Gibt es Korrealtion zwischen Methylation patterns und bestimmten Kategorien aus dem sample sheeet z.B Korrelation von Metylation zu Deceased patients oder Ethnie?**
+Können wir die Tumore pathologischen Familien zuordnen, gibt es Patienten die vielleicht nicht in eine Familie passen, andere gründe außer methylation 
 [^1]: Bae et al., 2013. Epigenetic alterations in colorectal cancer: the CpG island methylator phenotype. Histology and Histopathology.
 
 [^2]: Kim et al., 2010. DNA methylation markers in colorectal cancer. Cancer Metastasis Review.
