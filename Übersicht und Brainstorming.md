@@ -40,12 +40,10 @@ So the connection is threefold: DNA methylation helps drive colon adenocarcinoma
 
 ### Mustafa:
 - Analysing and interpreting DNA methylation data:
+
 5mC is the most common form of DNA methylation -> affects CpGs
-
 high levles of 5mC in CpGs -> transcriptional repression
-
 DNA methylation effects various biological processes
-
 DNA methylation as biomarkers 
   
 
