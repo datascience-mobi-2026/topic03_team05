@@ -27,7 +27,9 @@ So the connection is threefold: DNA methylation helps drive colon adenocarcinoma
 **-> Gibt es Korrealtion zwischen Methylation patterns und bestimmten Kategorien aus dem sample sheeet z.B Korrelation von Metylation zu Deceased patients oder Ethnie?**
 
 -Können wir die Tumore pathologischen Familien zuordnen, gibt es Patienten die vielleicht nicht in eine Familie passen, andere gründe außer methylation 
+
 -Gibt es typische methylations in der germline (normal tissue samples) and methylations die konkret in tumoren auftreten 
+
 [^1]: Bae et al., 2013. Epigenetic alterations in colorectal cancer: the CpG island methylator phenotype. Histology and Histopathology.
 
 [^2]: Kim et al., 2010. DNA methylation markers in colorectal cancer. Cancer Metastasis Review.
