@@ -5,14 +5,6 @@
 - [DNA methylation-based classification of central nervous system tumours](https://github.com/datascience-mobi-2026/topic03_team05/blob/68caa896ba9f31f359f10e5b2c844c3202500ba2/DNA%20methylation%20classification%20of%20CNS%20tumour.pdf)
 - [Critical evaluation of the Illumina MethylationEPIC BeadChip microarray for whole-genome DNA methylation profiling](https://github.com/datascience-mobi-2026/topic03_team05/blob/68caa896ba9f31f359f10e5b2c844c3202500ba2/Illumina%20MethylationEPIC%20BeadChip%20evaluation%20for%20methylation%20profiling.pdf)
 - [RnBeads 2.0: comprehensive analysis of DNA methylation data](https://github.com/datascience-mobi-2026/topic03_team05/blob/68caa896ba9f31f359f10e5b2c844c3202500ba2/comprehensive%20analysis%20of%20methylation%20data.pdf)
-
-## Fragen:
-- Datensätze: Wir haben zwei Datensätze: einen mit Sample-/klinischen Informationen und einen mit DNA-Methylierungsdaten. Sollen im Project Proposal bereits beide Datensätze berücksichtigt und miteinander verknüpft werden, oder reicht es in dieser Phase, sich zunächst auf einen Datensatz zu konzentrieren?
-- Sprache: Soll das Project Proposal beziehungsweise die Präsentation auf Englisch oder auf Deutsch erstellt werden?
-- Vorgegebene Literatur: Wird erwartet, dass die bereitgestellten Literaturquellen im Proposal in jedem Fall verwendet werden, oder dienen sie eher als Einstieg bzw. Orientierung?
-- Eigene Literaturquellen: Da die bereitgestellten Quellen vor allem methodische Aspekte behandeln: Dürfen bzw. sollen wir zusätzlich eigene externe Literaturquellen zum biologischen Hintergrund von Colon adenocarcinoma recherchieren und einbeziehen?
-- Schwerpunkt im Proposal: Welche Gewichtung würden Sie empfehlen: eher methodische Literatur (Analyseverfahren, Tools, Plattformen) oder eher tumorspezifische biologische Literatur zu Colon adenocarcinoma?
-- Wie wichtig ist es zu wissen welche Methode für die methylation data benutzt wurde also normales Bisulphite sequencing oder Illumina sequencing, EPIC Assay. Wenn es so ist was wurde benutzt und wie findet man es heraus 
   
 ## Notizen:
 ### Jan:
