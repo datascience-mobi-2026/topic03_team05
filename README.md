@@ -14,22 +14,30 @@ Dafür sind folgende Punkte Wichtig:
 Metadaten:
 - Dopplungen Entfernen
 - Spalten ohne weiterführenden Informationen entfernen z.B. NA Spalten bzw. Spalten indem die Einträge für jeden Patienten gleich ist.
-### Data exploration:
+### Data exploration & Data reduction:
 
-### Data reduction:
-methylation data:
-- evtl. Data reduction Mehtoden aus den Quellen  
+1. Preprocessing
+- Daten prüfen
+- Filtern (NA, schlechte Probes)
+- Normalisierung
 
-Erste Idee zur Reduktion der methylation data: Feature-Selection (Beibehaltung von CpG Stellen, deren methylierungszustand zwischen normal und tumor samples stark unterscheiden)  
-
-- 30 tumor samples vs. 30 normal samples
+2. Differential Methylation Analysis
+- 30 tumor samples vs. 30 normal samples (**Tumor vs. Normal vergleichen**)
 - für jede cg ... Stelle **mean_tumor - mean_normal**
 - $\Delta Beta > 0  = stärker\ methyliert\ im\ Tumor$  
   $\Delta Beta < 0  = schwächer\ methyliert\ im\ Tumor$  
   $\Delta Beta ≈ 0 = kaum\ Unterschied$  
 - abs($\Delta Beta$) >= threshold -> bei cg ... Stelle beibehalten
-- t-test 
+- t-test -> adjusted p-value
+
+3. Feature Selection
+- CpGs mit großem ΔBeta behalten
+- CpGs mit signifikanter adjusted p-value behalten
 
 ### Data modelling:
+
+- Heatmap
+- Scatter Plot
+- Boxplot
 
 ## approximate timetable:
