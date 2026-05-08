@@ -55,3 +55,11 @@ DNA methylation as biomarkers
   
 
 ### Sofia:
+
+The following paper studies the dynamical changes of DNA methylation profile in the development of colon adenoma, showing the difference between early-stage and late-stage tumor, in comparison with a normal tissue and with colon adenocarcinoma.
+Because adenoma, even being a benigne tumor, has a potential to turn into maligne tumor (adenocarcinoma), the biomarkers defined in this study allowed to build a model which defined several early oncogene methylation markers (highly correlating to the previous knowledge).
+
+(Long story short: the study is actually very similar to our own, including, in addition to normal tissue data and adenocarcinoma, data describing the stages of tumor development).
+This makes more sense to focus not on the definition of markers itself, but on the correct clustering of the data and correlation with the different tumor types.
+
+[^7]: Overs, A., Molimard, C., Durand, J. et al. Dynamic DNA methylation changes during colorectal oncogenesis with insights from adenoma stages. Sci Rep 15, 45283 (2025). https://doi.org/10.1038/s41598-025-28656-5
