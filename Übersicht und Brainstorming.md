@@ -35,6 +35,7 @@ So the connection is threefold: DNA methylation helps drive colon adenocarcinoma
 
 [^6]: Janssens et al., 2023. Epigenome-wide methylation analysis of colorectal carcinoma, adenoma and normal tissue reveals novel biomarkers addressing unmet clinical needs. Clinical Epigenetics.
 
+[^7]: Overs, A., Molimard, C., Durand, J. et al. Dynamic DNA methylation changes during colorectal oncogenesis with insights from adenoma stages. Sci Rep 15, 45283 (2025). https://doi.org/10.1038/s41598-025-28656-5
 
 ### Mustafa:  
 **Data basierte Beobachtungen:**  
