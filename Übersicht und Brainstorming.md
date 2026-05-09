@@ -37,6 +37,12 @@ So the connection is threefold: DNA methylation helps drive colon adenocarcinoma
 
 [^7]: Overs, A., Molimard, C., Durand, J. et al. Dynamic DNA methylation changes during colorectal oncogenesis with insights from adenoma stages. Sci Rep 15, 45283 (2025).
 
+[^8] Wang Y, Wang C, Zhong R, Wang L and Sun L: Research progress of DNA methylation in colorectal cancer (Review). Mol Med Rep 30: 154, 2024
+
+[^9] Otília Menyhart, Dalma Müller, Balázs Győrffy, DNA methylation-mediated extracellular matrix gene silencing in colorectal cancer,
+Seminars in Oncology, Volume 53, Issue 2, 2026, 152469, ISSN 0093-7754, https://doi.org/10.1016/j.seminoncol.2026.152469
+
+
 ### Mustafa:  
 **Data basierte Beobachtungen:**  
 - methylation data von 485577 Basen der verschiedenen 60 Samples   
@@ -46,7 +52,8 @@ So the connection is threefold: DNA methylation helps drive colon adenocarcinoma
 
 
 **Was ich untersuchen würde:**  
-Wir haben 60 samples. 30 davon aus Primary solid Tumor und die anderen 30 aus Solid Tissue Normal -> Wie unterscheiden sich die methylierungsmuster zwischen diese beiden Typen von Samples? **Normal vs. Tumor**? Wo gibt es ich im vergleich eine hypermethylation bzw. eine hypomethylation? Was biologische Folge basierend auf diese unterschiede?  
+Wir haben 60 samples. 30 davon aus Primary solid Tumor und die anderen 30 aus Solid Tissue Normal -> Wie unterscheiden sich die 
+methylierungsmuster zwischen diese beiden Typen von Samples? **Normal vs. Tumor**? Wo gibt es ich im vergleich eine hypermethylation bzw. eine hypomethylation? Was biologische Folge basierend auf diese unterschiede?  
 
 **- Analysing and interpreting DNA methylation data:**  
 5mC is the most common form of DNA methylation -> affects CpGs  
