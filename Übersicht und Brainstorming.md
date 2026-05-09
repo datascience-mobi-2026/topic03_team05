@@ -65,7 +65,7 @@ This makes more sense to focus not on the definition of markers itself, but on t
 
 Added: 
 
-# [^7]: Overs, A., Molimard, C., Durand, J. et al. Dynamic DNA methylation changes during colorectal oncogenesis with insights from adenoma stages. Sci Rep 15, 45283 (2025)
+[^7]: Overs, A., Molimard, C., Durand, J. et al. Dynamic DNA methylation changes during colorectal oncogenesis with insights from adenoma stages. Sci Rep 15, 45283 (2025)
 
 Added:
 [^8] Wang Y, Wang C, Zhong R, Wang L and Sun L: Research progress of DNA methylation in colorectal cancer (Review). Mol Med Rep 30: 154, 2024.
