@@ -81,6 +81,14 @@ This paper is less significant for the bioinformatical research, but is still im
 
 Added:
 [^9] Otília Menyhart, Dalma Müller, Balázs Győrffy, DNA methylation-mediated extracellular matrix gene silencing in colorectal cancer,
+
+26.05.26
+
+I have added to new files to the repository. One of them is a cleaned-up version of sample sheet: here were correct spacing added, unnecessary columns removed, classes adjusted to data type (character or numeric), samples labeled and columns reordered. This sheet now is almost ready-to-work.
+
+The second one is simply an R Studio code, which I tried to write on Github but failed for some reason :( Therefore the file includes links to both datasets, as they were used on my computer. Sorry about thet, I'll fix it later when I understand how make a link in a codespace which would be accessible for us all.
+
+Technical issues should probably be discussed with Paul further.
 Seminars in Oncology, Volume 53, Issue 2, 2026, 152469, ISSN 0093-7754, https://doi.org/10.1016/j.seminoncol.2026.152469
 
 Another similar article about oncogene markers.
