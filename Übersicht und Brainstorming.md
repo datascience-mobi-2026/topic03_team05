@@ -89,6 +89,23 @@ I have added to new files to the repository. One of them is a cleaned-up version
 The second one is simply an R Studio code, which I tried to write on Github but failed for some reason :( Therefore the file includes links to both datasets, as they were used on my computer. Sorry about thet, I'll fix it later when I understand how make a link in a codespace which would be accessible for us all.
 
 Technical issues should probably be discussed with Paul further.
+
+Also a code for our methylation data cleanup was uploaded (the data itself cannot be uploaded because of size).
+
+Issue: how to deal with extremely long waiting times even when the data are saved locally? Each command which changes mathylation dataset requires at least 5 min waiting in R, until it goes work.
+
+Question: The methylation dataset includes over 3500+ rows with NAs. We could of course simply exclude them from our analysis, because total number of 450.000 makes it less than 1% data.
+
+Hovewer, most of these rows include only 1 or 2 NAs. From my perspective, to exclude these data completely can be unproductive, because we can oversee important things.
+
+Here and further I propose to use function na.omit for each data manipulation.
+
+
+
+
+
+
+
 Seminars in Oncology, Volume 53, Issue 2, 2026, 152469, ISSN 0093-7754, https://doi.org/10.1016/j.seminoncol.2026.152469
 
 Another similar article about oncogene markers.
