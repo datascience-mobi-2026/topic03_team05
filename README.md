@@ -1,53 +1,78 @@
-# Project Proposal
-## summary of literature:
-- Allgemeine Enführung in cancer Typ und methylation (hier brauchen wir externe Quellen - Kurz halten):
-  
-- Methodik (zur Verfügung gestellte Quellen):
+# DNA Methylation Profiles in Colon Adenocarcinoma (COAD)
 
-## questions you want to address:  
-**Main Research Question**  
+## Project Overview
 
-Which CpG sites exhibit significant differences in DNA methylation between tumor and normal samples in colon adenocarcinoma, and how many of the strongest differentially methylated CpGs are required to reproduce the global clustering structure of the tumor methylation profiles?  
+The goal of this project is to investigate DNA methylation patterns in colon adenocarcinoma (COAD) using TCGA methylation data.
 
-**Sub-Questions**  
+### Main Research Question
 
-1.⁠ ⁠Which CpG sites are significantly differentially methylated between tumor and normal samples?  
-2.⁠ ⁠What is the global structure of the methylation data?  
-3.⁠ ⁠Do methylation profiles form distinct clusters across all samples, and do tumor samples show additional subgroup structure that may indicate epigenetic heterogeneity?  
-4.⁠ ⁠How many of the strongest differentially methylated CpGs are required to reproduce the global clustering structure of the tumor samples?  
-5.⁠ ⁠How strongly is methylation at selected CpG sites associated with tumor status and age?  
+Which CpG sites are significantly differentially methylated between tumor and normal samples, and how many of the strongest differentially methylated CpGs are required to reproduce the global methylation structure of tumor samples?
 
-## first insights into the project data (what kind of data?):  
-Dafür sind folgende Punkte Wichtig:
-### Data cleanup:
-Metadaten:
-- Dopplungen Entfernen
-- Spalten ohne weiterführenden Informationen entfernen z.B. NA Spalten bzw. Spalten indem die Einträge für jeden Patienten gleich ist.
-### Data exploration & Data reduction:
+### Sub-Questions and Methods
 
-1. Preprocessing
-- Daten prüfen
-- Filtern (NA, schlechte Probes)
-- Normalisierung
+| Sub-Question | Method |
+|-------------|---------|
+| Which CpGs are differentially methylated? | ΔBeta, Welch t-test, BH correction |
+| Is there a global methylation structure? | PCA |
+| Are there tumor subgroups? | Clustering analysis |
+| How many CpGs are needed to preserve the structure? | CpG subset comparison |
+| Are the top differentially methylated CpGs associated with age? | Linear regression |
 
-2. Differential Methylation Analysis
-- 30 tumor samples vs. 30 normal samples (**Tumor vs. Normal vergleichen**)
-- für jede cg ... Stelle **mean_tumor - mean_normal**
-- $\Delta Beta > 0  = stärker\ methyliert\ im\ Tumor$  
-  $\Delta Beta < 0  = schwächer\ methyliert\ im\ Tumor$  
-  $\Delta Beta ≈ 0 = kaum\ Unterschied$  
-- abs($\Delta Beta$) >= threshold -> bei cg ... Stelle beibehalten
-- t-test -> adjusted p-value
+---
 
-3. Feature Selection
-- CpGs mit großem ΔBeta behalten
-- CpGs mit signifikanter adjusted p-value behalten
+## Project Update
 
-### Data modelling:
+### Data Preparation
 
-- Heatmap
-- Scatter Plot
-- Boxplot
+- Converted methylation beta values into a numeric matrix
+- Processed and organized the CpG annotation dataset
+- Verified matrix dimensions and data structure
 
-## approximate timetable:
-test
+### Annotation-Based Cleanup
+
+The first annotation-based filtering step has been completed.
+
+Removed probes:
+
+- Sex chromosome probes (chrX and chrY)
+- Probes with mismatches (Mismatches A or B > 0)
+- SNP-associated probes (SNPs 3, SNPs 5, SNPs Full > 0)
+- Cross-reactive probes
+
+Random probes were evaluated but no additional filtering was required after the previous cleanup steps.
+
+Consistency checks were performed after every filtering step.
+
+### Data Quality Assessment
+
+- Investigated missing values in the cleaned methylation matrix
+- Calculated the number of missing values per CpG
+
+---
+
+## Next Steps
+
+### Missing Value Handling
+
+- Investigate remaining missing values
+- Evaluate suitable imputation strategies for beta values
+
+### Normalization
+
+- Type I / Type II probe normalization
+- Sample-level normalization and quality control
+
+### Differential Methylation Analysis
+
+- Calculate ΔBeta values
+- Perform Welch t-tests
+- Apply Benjamini–Hochberg (BH) correction
+- Identify significantly differentially methylated CpGs
+
+### Downstream Analyses
+
+- PCA of tumor and normal samples
+- Tumor-specific PCA and clustering
+- Comparison of reduced CpG subsets
+- Linear regression between top differentially methylated CpGs and patient age
+- Biological interpretation of relevant CpGs using literature
