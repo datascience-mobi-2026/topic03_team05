@@ -5,32 +5,7 @@ date: "2026-05-23"
 output: html_document
 ---
 
-DNA methylation profiles in colon adenocarcinoma
-Introduction:
-Cleanup:
-1. Data preprossecing (methylation data and annotations)
-2. First cleanup based on CpG annotations
-  - Delete sex chromosomes 
-  - Random: throw out if true 
-  - SNP: 
-    3: At Hybridization site, very detrimental
-    5: 5´end moderately detrimental
-    full: anywhere very detrimental
-
-    Cross reactive probes: Probes that bind to different parts of the genome and loci
-    -> If any above zero the value has to be thrown out 
-  - Mismatches A/B: Probes with bad specificity 
-
-# Save CpG IDs from the first column
-# Save sample IDs from the column names, without the first column
-# Create a data frame with only beta values
-# Convert all beta-value columns to numeric
-# Convert the numeric data frame into a matrix
-# Add CpG IDs as row names
-# Add sample IDs as column names
-# Check dimensions of the final methylation matrix
-# Check whether the matrix is numeric
-# Summary for each sample separately
+Convert the methylation dataset into a numeric matrix with CpGs as rows and samples as columns.
 ```{r}
 cpg_ids <- methylation_data[[1]]
 sample_ids <- colnames(methylation_data)[-1]
@@ -43,7 +18,9 @@ dim(meth_matrix)
 str(meth_matrix)
 summary(meth_matrix)
 ```
+
 Annotation dataset contains numerical and cathegorial variables!
+Inspect the annotation dataset and preserve categorical annotation information.
 ```{r}
 CpG_annotation <- as.data.frame(CpG_annotation)
 cpg_ids_anno <- CpG_annotation[[1]]
@@ -52,13 +29,15 @@ rownames(anno_data) <- cpg_ids_anno
 str(anno_data)
 summary(anno_data)
 ```
-What cathegories do the col Chromosome contain?
+
+Identify CpGs located on sex chromosomes (chrX and chrY).
 ```{r}
 unique(anno_data$Chromosome)
 sex_cpgs <- rownames(anno_data)[anno_data$Chromosome %in% c("chrX", "chrY")]
 length(sex_cpgs)
 ```
-Remove sex chromosome CpGs:
+
+Remove CpGs located on sex chromosomes from the methylation matrix.
 ```{r}
 meth_matrix_autosomal <- meth_matrix[
   !rownames(meth_matrix) %in% sex_cpgs,
@@ -67,8 +46,7 @@ nrow(meth_matrix_autosomal)
 length(sex_cpgs) + nrow(meth_matrix_autosomal) == nrow(meth_matrix)
 ```
 
-remove probes with bad specificity:
-Mismatch A & Mismatch B 
+Identify and remove probes with mismatches that may reduce probe specificity.
 ```{r}
 summary(anno_data[, c("Mismatches A", "Mismatches B")])
 # CpGs with Mismatches A OR Mismatches B > 0 
@@ -94,7 +72,7 @@ nrow(meth_matrix_autosomal) -
   remained_mismatches
 ```
 
-SNP:
+Identify and remove probes affected by known SNPs.
 ```{r}
 summary(anno_data[, c("SNPs 3","SNPs 5","SNPs Full")])
 
@@ -121,7 +99,7 @@ nrow(meth_matrix_autosomal_nomismatch) -
   remained_snps
 ```
 
-Cross reactive:
+Identify and remove cross-reactive probes that may bind to multiple genomic regions.
 ```{r}
 summary(anno_data[["Cross-reactive"]])
 cross_reactive_filter <- anno_data[["Cross-reactive"]] > 0
@@ -146,7 +124,7 @@ nrow(meth_matrix_autosomal_nomismatch_nosnp) -
   remained_cross_reactive
 ```
 
-Random:
+Evaluate random probes and verify whether additional filtering is required.
 ```{r}
 random_filter <- anno_data[["Random"]]
 table(random_filter, useNA = "always")
@@ -165,8 +143,7 @@ remained_random
 nrow(meth_matrix_autosomal_nomismatch_nosnp_nocross) - nrow(meth_matrix)
 ```
 
-...
-
+Assess the amount and distribution of missing values in the cleaned methylation matrix.
 ```{r}
 sum(is.na(meth_matrix_autosomal_nomismatch_nosnp_nocross))
 # Count the number of NA values for each CpG (row)
