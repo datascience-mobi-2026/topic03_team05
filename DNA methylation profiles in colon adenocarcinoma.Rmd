@@ -1,0 +1,178 @@
+---
+title: "DNA methylation profiles in colon adenocarcinoma"
+author: "Mustafa Yahya"
+date: "2026-05-23"
+output: html_document
+---
+
+DNA methylation profiles in colon adenocarcinoma
+Introduction:
+Cleanup:
+1. Data preprossecing (methylation data and annotations)
+2. First cleanup based on CpG annotations
+  - Delete sex chromosomes 
+  - Random: throw out if true 
+  - SNP: 
+    3: At Hybridization site, very detrimental
+    5: 5´end moderately detrimental
+    full: anywhere very detrimental
+
+    Cross reactive probes: Probes that bind to different parts of the genome and loci
+    -> If any above zero the value has to be thrown out 
+  - Mismatches A/B: Probes with bad specificity 
+
+# Save CpG IDs from the first column
+# Save sample IDs from the column names, without the first column
+# Create a data frame with only beta values
+# Convert all beta-value columns to numeric
+# Convert the numeric data frame into a matrix
+# Add CpG IDs as row names
+# Add sample IDs as column names
+# Check dimensions of the final methylation matrix
+# Check whether the matrix is numeric
+# Summary for each sample separately
+```{r}
+cpg_ids <- methylation_data[[1]]
+sample_ids <- colnames(methylation_data)[-1]
+meth_values <- methylation_data[, -1]
+meth_values[] <- lapply(meth_values, as.numeric)
+meth_matrix <- as.matrix(meth_values)
+rownames(meth_matrix) <- cpg_ids
+colnames(meth_matrix) <- sample_ids
+dim(meth_matrix)
+str(meth_matrix)
+summary(meth_matrix)
+```
+Annotation dataset contains numerical and cathegorial variables!
+```{r}
+CpG_annotation <- as.data.frame(CpG_annotation)
+cpg_ids_anno <- CpG_annotation[[1]]
+anno_data <- CpG_annotation[, -1]
+rownames(anno_data) <- cpg_ids_anno
+str(anno_data)
+summary(anno_data)
+```
+What cathegories do the col Chromosome contain?
+```{r}
+unique(anno_data$Chromosome)
+sex_cpgs <- rownames(anno_data)[anno_data$Chromosome %in% c("chrX", "chrY")]
+length(sex_cpgs)
+```
+Remove sex chromosome CpGs:
+```{r}
+meth_matrix_autosomal <- meth_matrix[
+  !rownames(meth_matrix) %in% sex_cpgs,
+]
+nrow(meth_matrix_autosomal)
+length(sex_cpgs) + nrow(meth_matrix_autosomal) == nrow(meth_matrix)
+```
+
+remove probes with bad specificity:
+Mismatch A & Mismatch B 
+```{r}
+summary(anno_data[, c("Mismatches A", "Mismatches B")])
+# CpGs with Mismatches A OR Mismatches B > 0 
+mismatch_filter <- anno_data[["Mismatches A"]] > 0 |
+  anno_data[["Mismatches B"]] > 0
+
+summary(mismatch_filter)
+mismatch_cpgs <- rownames(anno_data)[mismatch_filter]
+length(mismatch_cpgs) # True + NA
+# How many mismatch CpGs are still present in the autosomal matrix?
+remained_mismatches <- sum(
+  mismatch_cpgs %in% 
+    rownames(meth_matrix_autosomal)
+)
+remained_mismatches
+# Remove mismatch_cpgs from meth_matrix_autosomal
+meth_matrix_autosomal_nomismatch <- meth_matrix_autosomal[
+  !rownames(meth_matrix_autosomal) %in% 
+    mismatch_cpgs,
+]
+nrow(meth_matrix_autosomal) - 
+  nrow(meth_matrix_autosomal_nomismatch) == 
+  remained_mismatches
+```
+
+SNP:
+```{r}
+summary(anno_data[, c("SNPs 3","SNPs 5","SNPs Full")])
+
+snps_filter <- anno_data[["SNPs 3"]] > 0 |
+  anno_data[["SNPs 5"]] > 0 |
+  anno_data[["SNPs Full"]] > 0 
+  
+summary(snps_filter)
+snp_cpgs <- rownames(anno_data)[snps_filter]
+length(snp_cpgs) # True + NAs
+# How many SNP-overlapping CpGs are still present in the current matrix?
+remained_snps <- sum(
+  snp_cpgs %in% 
+    rownames(meth_matrix_autosomal_nomismatch)
+)  
+remained_snps
+# Remove snps_cpgs from meth_matrix_autosomal_nomismatch
+meth_matrix_autosomal_nomismatch_nosnp <- meth_matrix_autosomal_nomismatch[
+  !rownames(meth_matrix_autosomal_nomismatch) %in% 
+    snp_cpgs,
+]
+nrow(meth_matrix_autosomal_nomismatch) - 
+  nrow(meth_matrix_autosomal_nomismatch_nosnp) == 
+  remained_snps
+```
+
+Cross reactive:
+```{r}
+summary(anno_data[["Cross-reactive"]])
+cross_reactive_filter <- anno_data[["Cross-reactive"]] > 0
+summary(cross_reactive_filter)
+cross_reactive_cpgs <- rownames(anno_data)[cross_reactive_filter]
+length(cross_reactive_cpgs)
+
+# How many cross-reactive CpGs are still present in the current matrix?
+remained_cross_reactive <- sum(
+  cross_reactive_cpgs %in%
+    rownames(meth_matrix_autosomal_nomismatch_nosnp)
+)
+remained_cross_reactive
+# Remove cross-reactive CpGs
+meth_matrix_autosomal_nomismatch_nosnp_nocross <- meth_matrix_autosomal_nomismatch_nosnp[
+  !rownames(meth_matrix_autosomal_nomismatch_nosnp) %in%
+    cross_reactive_cpgs,
+]
+
+nrow(meth_matrix_autosomal_nomismatch_nosnp) -
+  nrow(meth_matrix_autosomal_nomismatch_nosnp_nocross) ==
+  remained_cross_reactive
+```
+
+Random:
+```{r}
+random_filter <- anno_data[["Random"]]
+table(random_filter, useNA = "always")
+
+random_cpgs <- rownames(anno_data)[random_filter]
+length(random_cpgs)
+
+# How many Random CpGs are still present in the current matrix?
+remained_random <- sum(
+  random_cpgs %in%
+    rownames(meth_matrix_autosomal_nomismatch_nosnp_nocross)
+)
+remained_random
+# -> No Random CpGs remain; no additional filtering required
+#clean_meth_matrix <- meth_matrix_autosomal_nomismatch_nosnp_nocross
+nrow(meth_matrix_autosomal_nomismatch_nosnp_nocross) - nrow(meth_matrix)
+```
+
+...
+
+```{r}
+sum(is.na(meth_matrix_autosomal_nomismatch_nosnp_nocross))
+# Count the number of NA values for each CpG (row)
+na_per_cpg <- rowSums(is.na(meth_matrix_autosomal_nomismatch_nosnp_nocross))
+
+# Table showing how many CpGs have 0, 1, 2, ... NAs
+table(na_per_cpg)
+```
+
