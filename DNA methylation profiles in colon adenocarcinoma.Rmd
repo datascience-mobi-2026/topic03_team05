@@ -138,18 +138,58 @@ remained_random <- sum(
     rownames(meth_matrix_autosomal_nomismatch_nosnp_nocross)
 )
 remained_random
-# -> No Random CpGs remain; no additional filtering required
-#clean_meth_matrix <- meth_matrix_autosomal_nomismatch_nosnp_nocross
-nrow(meth_matrix_autosomal_nomismatch_nosnp_nocross) - nrow(meth_matrix)
+# No Random CpGs remain; no additional filtering required
+clean_meth_matrix <- meth_matrix_autosomal_nomismatch_nosnp_nocross
+# How many CpGs did we remove?
+nrow(clean_meth_matrix) - nrow(meth_matrix)
 ```
 
 Assess the amount and distribution of missing values in the cleaned methylation matrix.
 ```{r}
-sum(is.na(meth_matrix_autosomal_nomismatch_nosnp_nocross))
+sum(is.na(clean_meth_matrix))
 # Count the number of NA values for each CpG (row)
-na_per_cpg <- rowSums(is.na(meth_matrix_autosomal_nomismatch_nosnp_nocross))
+na_per_cpg <- rowSums(is.na(clean_meth_matrix))
 
 # Table showing how many CpGs have 0, 1, 2, ... NAs
 table(na_per_cpg)
+```
+
+Imputation: Replacing NAs using K-Nearest Neighbors (KNN) imputation method
+```{r}
+colnames(clean_meth_matrix)
+# 11A is normal tissue, 01A is tumor tissue
+tumor_matrix <- clean_meth_matrix[, 1:30]
+normal_matrix <- clean_meth_matrix[, 31:60]
+```
+
+```{r}
+# Download KNN imputation package
+if (!require("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+
+BiocManager::install("impute")
+```
+
+```{r}
+# KNN imputation separately (standard k=10)
+tumor_imputed <- impute.knn(tumor_matrix)$data
+normal_imputed <- impute.knn(normal_matrix)$data
+```
+
+```{r}
+# Combine imputed tumor and normal matrices
+meth_matrix_imputed <- cbind(tumor_imputed, normal_imputed)
+
+# Restore original sample order and names
+colnames(meth_matrix_imputed) <- colnames(clean_meth_matrix)
+
+# Check that all missing values were imputed
+sum(is.na(meth_matrix_imputed)) == 0
+
+# Check that only missing values were changed
+all(
+  clean_meth_matrix[!is.na(clean_meth_matrix)] ==
+    meth_matrix_imputed[!is.na(clean_meth_matrix)]
+)
 ```
 
