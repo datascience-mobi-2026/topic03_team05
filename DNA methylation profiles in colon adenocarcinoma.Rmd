@@ -18,6 +18,21 @@ dim(meth_matrix)
 str(meth_matrix)
 summary(meth_matrix)
 ```
+Check for beta values outside the valid range [0,1].
+```{r}
+sum(meth_matrix < 0, na.rm = TRUE)
+sum(meth_matrix > 1, na.rm = TRUE)
+
+# Count invalid beta values per CpG
+beta_gt1_per_cpg <- rowSums(meth_matrix > 1, na.rm = TRUE)
+table(beta_gt1_per_cpg)
+
+# Replace invalid beta values with NA
+meth_matrix[meth_matrix > 1] <- NA
+
+# Check that no beta values above 1 remain
+sum(meth_matrix > 1, na.rm = TRUE)
+```
 
 Annotation dataset contains numerical and cathegorial variables!
 Inspect the annotation dataset and preserve categorical annotation information.
