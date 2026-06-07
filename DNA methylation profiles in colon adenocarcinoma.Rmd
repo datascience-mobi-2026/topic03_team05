@@ -172,6 +172,7 @@ BiocManager::install("impute")
 
 ```{r}
 # KNN imputation separately (standard k=10)
+library(impute)
 tumor_imputed <- impute.knn(tumor_matrix)$data
 normal_imputed <- impute.knn(normal_matrix)$data
 ```
@@ -190,6 +191,61 @@ sum(is.na(meth_matrix_imputed)) == 0
 all(
   clean_meth_matrix[!is.na(clean_meth_matrix)] ==
     meth_matrix_imputed[!is.na(clean_meth_matrix)]
+  
 )
+range (meth_matrix_imputed)
+```
+
+```{r}
+tumor_matrix_preqn <- meth_matrix_imputed[, 1:30]
+normal_matrix_preqn <- meth_matrix_imputed[, 31:60]
+qn <- function(mat) {
+  mat <- as.matrix(mat)
+  
+  mat_sorted <- apply(mat, 2, sort, na.last = TRUE)
+  row_means <- rowMeans(mat_sorted, na.rm = TRUE)
+  
+  normalized_mat <- matrix(NA,
+                           nrow = nrow(mat),
+                           ncol = ncol(mat))
+  
+  for(i in 1:ncol(mat)) {
+    ord <- order(mat[, i])
+    normalized_mat[ord, i] <- row_means
+  }
+  
+  rownames(normalized_mat) <- rownames(mat)
+  colnames(normalized_mat) <- colnames(mat)
+  
+  return(normalized_mat)
+}
+qn_tumor_matrix<- qn(tumor_matrix_preqn)
+qn_normal_matrix<- qn(normal_matrix_preqn)
+
+meth_matrix_qn <- cbind(qn_tumor_matrix, qn_normal_matrix)
+
+range(qn_tumor_matrix)
+range(qn_normal_matrix)
+range(meth_matrix_qn)
+
+sorted_qn <- apply(qn_tumor_matrix, 2, sort)
+
+range_diff <- apply(sorted_qn, 1, function(x) max(x) - min(x))
+
+max(range_diff)
+```
+
+```{r}
+par(mfrow = c(1,2))
+
+boxplot(meth_matrix_imputed,
+        main = "Vor Qn",
+        outline = FALSE,
+        las = 2)
+
+boxplot(meth_matrix_qn,
+        main = "Nach QN",
+        outline = FALSE,
+        las = 2)
 ```
 
