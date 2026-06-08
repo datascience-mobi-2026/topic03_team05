@@ -5,10 +5,61 @@ date: "2026-05-23"
 output: html_document
 ---
 
+Datasets import. Better perform in console without #, if the datasets are in the same folder:
+```{r}
+# methylation_data <- read.csv2("./COAD_methylation_data.csv", header = T, sep = ",")
+# CpG_annotation <- read.csv2("./CpG_annotation.csv", header = T, sep = ",")
+# samples <- read.csv2("./COAD_sample_sheet.csv", header = T, sep = ",")
+```
+
+Samples cleanup:
+```{r}
+summary(samples)
+samples$Unknown.Column.1 == samples$barcode
+samples$X == samples$TCGA.ID
+samples$Patient.ID == samples$BCR.patient.barcode
+
+# samples without unnecessary columns (1:2, 9:14, 17)
+# col 1 (X) = col 3 (TCGA ID); col 2 (Unknown) = col 5 (barcode); col 4 (Patient ID) = col 15 (BCR.patient.barcode)
+# col 9 (Study) = no new information; col 10 (BCR.sample.barcode) = combines cols 4 (Patient ID) and 8 (Type), no new information
+# cols 11-14 (Weight, Freezing method, Time 1, Time 2 = NAs; col 17 (Ethnicity) = specified in col 18 (Race) and brings no new information
+
+samples <- samples[,-c(1:2, 9:15, 17)]
+
+samples$Sentrix.ID <- as.numeric(samples$Sentrix.ID)
+samples$Days.to.birth <- as.numeric(samples$Days.to.birth)
+samples$Days.to.death <- as.numeric(samples$Days.to.death)
+samples$Days.to.last.known.alive <- as.numeric(samples$Days.to.last.known.alive)
+samples$Predicted.Male.Probability <- as.numeric(samples$Predicted.Male.Probability)
+
+class(c(samples$Sentrix.ID, samples$Days.to.birth, samples$Days.to.death, samples$Days.to.last.known.alive, samples$Predicted.Male.Probability))
+# no character class at numeric columns left
+
+samples$Predicted.Sex <- sapply(samples$Predicted.Sex, toupper)
+class(samples$Predicted.Sex)
+
+samples$Gender == samples$Predicted.Sex
+# we leave both columns Gender and Predicted Sex, because they are not 100% identical
+
+# Reordering: 1, 2, 6, 7, 14, 13, 8, 12, 9, 10, 11, 3, 4, 5
+# Columns containing similar information put together
+samples <- samples[, c(1, 2, 6, 7, 14, 13, 8, 12, 9, 10, 11, 3, 4, 5)]
+
+# Sample numeration:
+# AI was asked at this step, how many of our patients have contributed as both normal and tumor tissue to the dataset.
+# It was revealed, that we have 58 unique patients (24 from each side) and 2 patients, which gave 2 samples each. (Question: should we consider these data as potential outliers from the beginning?)
+# Each sample receives a number between 1 and 60.
+
+Sample <- c(1:60)
+samples <- cbind(Sample, samples)
+```
+
 Convert the methylation dataset into a numeric matrix with CpGs as rows and samples as columns.
 ```{r}
 cpg_ids <- methylation_data[[1]]
-sample_ids <- colnames(methylation_data)[-1]
+# sample_ids <- colnames(methylation_data)[-1]
+# (? Remark: it would be maybe a good idea to change uncomfortable Sample ID to Sample numbers here, which were already labeled to Sample dataset (the sequence of samples is identical in both cases):
+sample_ids <- c(1:60)
 meth_values <- methylation_data[, -1]
 meth_values[] <- lapply(meth_values, as.numeric)
 meth_matrix <- as.matrix(meth_values)
