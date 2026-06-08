@@ -57,9 +57,9 @@ samples <- cbind(Sample, samples)
 Convert the methylation dataset into a numeric matrix with CpGs as rows and samples as columns.
 ```{r}
 cpg_ids <- methylation_data[[1]]
-# sample_ids <- colnames(methylation_data)[-1]
+sample_ids <- colnames(methylation_data)[-1]
 # (? Remark: it would be maybe a good idea to change uncomfortable Sample ID to Sample numbers here, which were already labeled to Sample dataset (the sequence of samples is identical in both cases):
-sample_ids <- c(1:60)
+# sample_ids <- c(1:60)
 meth_values <- methylation_data[, -1]
 meth_values[] <- lapply(meth_values, as.numeric)
 meth_matrix <- as.matrix(meth_values)
