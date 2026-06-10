@@ -399,7 +399,7 @@ range_diff <- apply(sorted_qn, 1, function(x) max(x) - min(x))
 
 max(range_diff)
 ```
-
+**Begründung: Warum Trennen wir normal und tumor**
 ```{r}
 par(mfrow = c(1,2))
 
@@ -434,6 +434,8 @@ normal_mean <- rowMeans(normal_matrix_final)
 delta_beta <- tumor_mean - normal_mean
 
 summary(delta_beta)
+
+# m-transformation?! logit
 
 # Welch two-sample, two-sided t-test for each CpG
 p_values <- apply(meth_matrix_final, 1, function(x) {
