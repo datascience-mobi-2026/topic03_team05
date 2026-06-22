@@ -30,7 +30,7 @@ Which CpG sites are significantly differentially methylated between tumor and no
 
 ### Annotation-Based Cleanup
 
-The first annotation-based filtering step has been completed.
+The annotation-based filtering step has been completed.
 
 Removed probes:
 
@@ -47,32 +47,67 @@ Consistency checks were performed after every filtering step.
 
 - Investigated missing values in the cleaned methylation matrix
 - Calculated the number of missing values per CpG
-
----
-
-## Next Steps
+- Identified invalid beta values (> 1)
+- Replaced invalid beta values with NA values
 
 ### Missing Value Handling
 
-- Investigate remaining missing values
-- Evaluate suitable imputation strategies for beta values
+- Applied K-Nearest Neighbour (KNN) imputation
+- Verified that no missing values remained after imputation
 
 ### Normalization
 
-- Type I / Type II probe normalization
-- Sample-level normalization and quality control
+The methylation data were normalized in two steps.
+
+#### Type I / Type II Probe Normalization
+
+- Applied BMIQ (Beta Mixture Quantile Dilation) normalization
+- Corrected probe design bias between Type I and Type II probes
+- Verified successful normalization using density plots and quality checks
+
+#### Sample-Level Normalization
+
+- Applied quantile normalization separately to tumor and normal samples
+- Verified preservation of CpG and sample identities after normalization
+- Evaluated sample distributions before and after normalization using boxplots
 
 ### Differential Methylation Analysis
 
-- Calculate ΔBeta values
-- Perform Welch t-tests
-- Apply Benjamini–Hochberg (BH) correction
-- Identify significantly differentially methylated CpGs
+- Calculated ΔBeta values between tumor and normal samples
+- Performed Welch two-sample t-tests for each CpG
+- Applied Benjamini–Hochberg (BH) multiple testing correction
+- Identified significantly differentially methylated CpGs
+- Classified CpGs as hypermethylated (ΔBeta > 0.2) or hypomethylated (ΔBeta < -0.2)
+- Generated volcano plots to visualize differential methylation patterns
+- Created result tables containing methylation differences, p-values and CpG classifications
 
-### Downstream Analyses
+### Current Status
 
-- PCA of tumor and normal samples
-- Tumor-specific PCA and clustering
-- Comparison of reduced CpG subsets
-- Linear regression between top differentially methylated CpGs and patient age
-- Biological interpretation of relevant CpGs using literature
+The complete preprocessing and differential methylation analysis pipeline has been completed.
+
+## Next Steps
+
+### Global Methylation Structure
+
+- Perform PCA using all CpGs
+- Perform PCA using significantly differentially methylated CpGs
+- Compare global methylation structure between tumor and normal samples
+
+### Tumor Subgroups
+
+- Perform clustering analysis
+- Investigate potential methylation-based tumor subgroups
+
+### CpG Subset Comparison
+
+- Determine how many top differentially methylated CpGs are required to reproduce the global methylation structure
+- Compare PCA results obtained from reduced CpG subsets
+
+### Age Association Analysis
+
+- Perform linear regression between top differentially methylated CpGs and patient age
+
+### Biological Interpretation
+
+- Investigate biologically relevant CpGs using literature
+- Explore known associations with colon adenocarcinoma (COAD)
