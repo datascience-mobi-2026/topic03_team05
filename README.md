@@ -111,6 +111,5 @@ The methylation data were normalized in two steps.
 - Explored known associations with colon adenocarcinoma (COAD)
 ### Condlusion 
 
--A subset can produce the global methylation structure 
-
--It might possible to reduce the diagnostics panel to ensure efficiancy and cost reduction
+- A subset can produce the global methylation structure 
+- It might possible to reduce the diagnostics panel to ensure efficiancy and cost reduction
