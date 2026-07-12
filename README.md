@@ -84,6 +84,8 @@ Can a reduced set of differentially methylated CpGs preserve the global methylat
 - Performed linear regression between top differentially methylated CpGs and patient age to find cg sites correlating with age 
 
 ### Biological Interpretation
+- Investigate clusted-related age correlation for selected CpGs
+- Perform mathematical tumor subtypes analysis (CIMP vs MSI) for relevant genes
 - Investigated biologically relevant CpGs using literature
 - Explored known associations with colon adenocarcinoma (COAD)
   
