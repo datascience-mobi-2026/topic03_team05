@@ -11,7 +11,7 @@ Can a reduced set of differentially methylated CpGs preserve the global methylat
 
 The final project poster can be viewed here:
 
-- [Poster.pdf](Poster.pdf)
+- [Poster.pdf](topic03_team05_Mustafa_Yahya_Jan_Schweitzer_Sofia_Mustafina.pdf)
 
 ## Repository Structure
 
