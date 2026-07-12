@@ -1,115 +1,70 @@
-# DNA Methylation Profiles in Colon Adenocarcinoma (COAD)
-
+# Preserving the Global Methylation Structure of COAD Using Reduced CpG Sets
 ## Project Overview
 
-DNA methylation is an epigenetic modification in which a methyl group is added to cytosine residues, primarily at CpG dinucleotides. It plays a crucial role in regulating gene expression, maintaining genomic stability, and controlling cellular differentiation. In Colon Adenocarcinoma (COAD), widespread alterations in DNA methylation occur early during tumor development and contribute to carcinogenesis by silencing tumor suppressor genes, dysregulating oncogenic pathways, and promoting genomic instability. These cancer-specific methylation patterns make DNA methylation a promising source of diagnostic and prognostic biomarkers.
+Colon adenocarcinoma (COAD) is one of the most common and deadliest cancers worldwide. In addition to genetic alterations, aberrant DNA methylation plays a key role in tumor initiation and progression and has emerged as a promising source of diagnostic, prognostic, and therapeutic biomarkers. DNA methylation is commonly profiled using high-throughput Illumina methylation arrays, which quantify methylation levels at hundreds of thousands of CpG sites (cytosine–guanine dinucleotides) across the genome. However, genome-wide methylation arrays measure hundreds of thousands of CpG sites, motivating the development of reduced CpG panels that preserve the global methylation structure while enabling more practical and cost-effective applications.
 
-Colorectal cancer (CRC), including COAD, is one of the most common malignancies worldwide, with incidence rates continuing to rise in many countries. Early detection is strongly associated with improved patient outcomes, highlighting the need for accurate, minimally invasive, and cost-effective diagnostic approaches.
+### Research question:
 
-This project investigates genome-wide DNA methylation patterns in COAD using Illumina HumanMethylation450K data from The Cancer Genome Atlas (TCGA). By identifying differentially methylated CpG sites and determining the smallest subset of CpGs capable of preserving the global methylation landscape, this study aims to improve our understanding of the epigenetic architecture of COAD while contributing to the development of efficient methylation-based biomarker panels for future diagnostic applications.
+Can a reduced set of differentially methylated CpGs preserve the global methylation structure of COAD tumors?
 
-### Main Research Question
+## Poster
 
-Which CpG sites are significantly differentially methylated between tumor and normal samples, and how many of the strongest differentially methylated CpGs are required to reproduce the global methylation structure of tumor samples?
+The final project poster can be viewed here:
 
-### Sub-Questions and Methods
+- [Poster.pdf](Poster.pdf)
 
-| Sub-Question | Method |
-|-------------|---------|
-| Which CpGs are differentially methylated? | ΔBeta, Welch t-test, BH correction |
-| Is there a global methylation structure? | PCA |
-| Are there tumor subgroups? | Clustering analysis |
-| How many CpGs are needed to preserve the structure? | CpG subset comparison |
-| Are the top differentially methylated CpGs associated with age? | Linear regression |
+## Repository Structure
 
----
+```text
+README.md        Project overview, repository documentation, and usage instructions.
 
-## Project Update
+Analysis.Rmd     Complete RMarkdown workflow containing all preprocessing, statistical analyses,
+                 visualization, and biological interpretation performed in this project.
 
-### Data Preparation
+Poster.pdf       Final project poster summarizing the methods, results, and main findings.
+```
+## Running the Analysis
 
-- Converted methylation beta values into a numeric matrix
-- Processed and organized the CpG annotation dataset
-- Verified matrix dimensions and data structure
+The analysis was performed using the provided R environment.
 
-### Annotation-Based Cleanup
+1. Download or clone the repository.
+2. Open the project in RStudio.
+3. Load the provided R environment.
+4. Open the RMarkdown file.
+5. Run the code from top to bottom.
 
-The annotation-based filtering step has been completed.
+> **Note:** The complete workflow is expected to run correctly only when using the provided R environment.
 
-Removed probes:
+## Use of AI
 
-- Sex chromosome probes (chrX and chrY)
-- Probes with mismatches (Mismatches A or B > 0)
-- SNP-associated probes (SNPs 3, SNPs 5, SNPs Full > 0)
-- Cross-reactive probes
+Generative AI (ChatGPT) was used as a supporting tool throughout the project. AI assistance included:
 
-Random probes were evaluated but no additional filtering was required after the previous cleanup steps.
+- improving the readability, structure, and documentation of the R code,
+- suggesting code simplifications and reducing redundant code while preserving functionality,
+- assisting with debugging, explaining programming errors, and suggesting possible fixes,
+- discussing statistical methods and their appropriate application,
+- supporting the customization of data visualizations, including plotting themes, colors, layouts, and GitHub documentation,
+- summarizing scientific literature to support the biological interpretation of selected CpGs.
 
-Consistency checks were performed after every filtering step.
+> **Note:** The analysis code was written independently by the project members. AI was used only to improve, refine, or correct the code where appropriate, particularly when debugging or optimizing existing code.
 
-### Data Quality Assessment
-
-- Investigated missing values in the cleaned methylation matrix
-- Calculated the number of missing values per CpG
-- Identified invalid beta values (> 1)
-- Replaced invalid beta values with NA values
-
-### Missing Value Handling
-
-- Applied K-Nearest Neighbour (KNN) imputation
-- Verified that no missing values remained after imputation
-
-### Normalization
-
-The methylation data were normalized in two steps.
-
-#### Type I / Type II Probe Normalization
-
-- Applied BMIQ (Beta Mixture Quantile Dilation) normalization
-- Corrected probe design bias between Type I and Type II probes
-- Verified successful normalization using density plots and quality checks
-
-#### Sample-Level Normalization
-
-- Applied quantile normalization separately to tumor and normal samples
-- Verified preservation of CpG and sample identities after normalization
-- Evaluated sample distributions before and after normalization using boxplots
-
-### Differential Methylation Analysis
-
-- Calculated ΔBeta values between tumor and normal samples
-- Performed Welch two-sample t-tests for each CpG
-- Applied Benjamini–Hochberg (BH) multiple testing correction
-- Identified significantly differentially methylated CpGs
-- Classified CpGs as hypermethylated (ΔBeta > 0.2) or hypomethylated (ΔBeta < -0.2)
-- Generated volcano plots to visualize differential methylation patterns
-- Created result tables containing methylation differences, p-values and CpG classifications
-
-### Global Methylation Structure
-
-- Performed PCA using all CpGs
-- Performed PCA using significantly differentially methylated CpGs
-- Compared global methylation structure between tumor and normal samples
-
-### Tumor Subgroups
-
-- Performed clustering analysis
-- Investigated potential methylation-based tumor subgroups
-
-### CpG Subset Comparison
-
-- Determined how many top differentially methylated CpGs are required to reproduce the global methylation structure
-- Compared PCA results obtained from reduced CpG subsets
-
-### Age Association Analysis
-
-- Performed linear regression between top differentially methylated CpGs and patient age
-
-### Biological Interpretation
-
-- Investigated biologically relevant CpGs using literature
-- Explored known associations with colon adenocarcinoma (COAD)
-### Conclusion
-
-- A subset can produce the global methylation structure 
-- It might possible to reduce the diagnostics panel to ensure efficiancy and cost reduction
+## References
+- Zhao, N., Lai, C., Wang, Y., Dai, S., & Gu, H. (2025). Understanding the role of DNA methylation in colorectal cancer: Mechanisms, detection, and clinical significance. Cancer Biology & Medicine. Advance online publication.
+https://doi.org/10.20892/j.issn.2095-3941.2025.0178
+- Chen, Z., Woon, J. Y., Moetamedirad, N., Islam, M. S., Vidanapathirana, G., Nurujjaman, M., Lu, C. T., Qiao, B., Gopalan, V., & Lam, A. K. Y. (2026). GDNF methylation is associated with pathological parameters in colorectal
+adenocarcinoma and the roles of circulating tumour cells. Human Pathology, 173, 106124. https://doi.org/10.1016/j.humpath.2026.106124
+- Pidsley, R., Zotenko, E., Peters, T. J., Lawrence, M. G., Risbridger, G. P., Molloy, P., Van Djik, S., Muhlhausler, B., Stirzaker, C., & Clark, S. J. (2016). Critical evaluation of the Illumina MethylationEPIC BeadChip microarray for
+whole-genome DNA methylation profiling. Genome Biology, 17, 208. https://doi.org/10.1186/s13059-016-1066-1
+- Naumov, V. A., Generozov, E. V., Zaharjevskaya, N. B., Matushkina, D. S., Larin, A. K., Chernyshov, S. V., Alekseev, M. V., Shelygin, Y. A., & Govorun, V. M. (2013). Genome-scale analysis of DNA methylation in colorectal cancer
+using InfiniumHumanMethylation450 BeadChips. Epigenetics, 8(9), 921–934. https://doi.org/10.4161/epi.2557
+- GeneCards. (n.d.). GeneCards®: The Human Gene Database. Weizmann Institute of Science. Abgerufen am 6. Juli 2026 von https://www.genecards.org/
+- Al-Saraireh, Y. M., Alshammari, F. O., Youssef, A. M., Al-Sarayreh, S., Al-Sarayra, Y. M., Aborajooh, E., Al-Shuneigat, J., & Alrawashdeh, H. M. (2021). Screening of Glypican-6 expression in benign, primary and metastatic colon
+cancers. Clinical Medicine Insights: Oncology, 15, 11795549211036419. https://doi.org/10.1177/11795549211036419
+- Matsuyama, T., Ishikawa, T., Takahashi, N., Yamada, Y., Yasuno, M., Kawano, T., Uetake, H., & Goel, A. (2019). Transcriptomic expression profiling identifies ITGBL1, an epithelial to mesenchymal transition (EMT)-associated
+gene, as a promising recurrence prediction biomarker in colorectal cancer. Molecular Cancer, 18, 19. https://doi.org/10.1186/s12943-019-0945-y
+- Ma, Z., Zhu, J., Chen, M., Wu, G., Liu, X., Hu, Z., Feng, Y., Wang, X., & Liu, F. (2025). RALYL overexpression suppresses colorectal cancer via modulating HNRNPC-mediated MNK2 alternative splicing. Cancer Reports, 8(3),
+e70179. https://doi.org/10.1002/cnr2.70179
+- Xie, B., Hu, F., Li, M., Mo, L., Xu, C., Xiao, Y., Wang, X., Nie, J., Yang, L., & He, Y. (2020). FLI-1 mediates tumor suppressor function via Klotho signaling in regulating CRC. Cell Biology International, 44(7), 1514–1522.
+https://doi.org/10.1002/cbin.11347
+- Cao, Y., Zhou, Q., Yang, J., Mo, S., Yuan, W., Che, J., Luo, R., Liang, D., Ma, B., Gao, W.-Q., Cai, G., Luo, W., & Zou, H. (2026). PTPRN2-mediated silencing of tumor-intrinsic MHC-II promotes immune-excluded tumor
+microenvironment in colorectal cancer. Cancer Genetics, 304–305, 165–177. https://doi.org/10.1016/j.cancergen.2026.04.010
