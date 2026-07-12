@@ -95,8 +95,8 @@ Can a reduced set of differentially methylated CpGs preserve the global methylat
 
 ## Software
 - Version 4.6.0 of Rstudio was used
-- Packages: -Biocmanger: -Champ; used for BMIQ and gene annotation; -imputation by knn method
-            -ggplot: for aestetheic refinement of plots 
+- Packages: - Biocmanger: - Champ; used for BMIQ and gene annotation; - imputation by knn method
+            - ggplot: for aestetheic refinement of plots 
   
 ## Poster
 
