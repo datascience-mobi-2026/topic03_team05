@@ -1,4 +1,7 @@
 # Preserving the Global Methylation Structure of COAD Using Reduced CpG Sets
+This README contains further information and instructions about the bioinformatics project conducted in the context of Data analysis module in the summer term of 2026. This is the Project of Topic03_Team05 working with Methylation data connected to Colon Adenocarcinoma. 
+- The Instructions to the module can be found here: *https://github.com/datascience-mobi-2026*
+- And the instructions to the topic can be found here: *https://github.com/datascience-mobi-2026/Topic03-CancerMethylation*
 ## Project Overview
 
 Colon adenocarcinoma (COAD) is one of the most common and deadliest cancers worldwide. In addition to genetic alterations, aberrant DNA methylation plays a key role in tumor initiation and progression and has emerged as a promising source of diagnostic, prognostic, and therapeutic biomarkers. DNA methylation is commonly profiled using high-throughput Illumina methylation arrays, which quantify methylation levels at hundreds of thousands of CpG sites (cytosine–guanine dinucleotides) across the genome. However, genome-wide methylation arrays measure hundreds of thousands of CpG sites, motivating the development of reduced CpG panels that preserve the global methylation structure while enabling more practical and cost-effective applications.
@@ -6,7 +9,88 @@ Colon adenocarcinoma (COAD) is one of the most common and deadliest cancers worl
 ### Research question:
 
 Can a reduced set of differentially methylated CpGs preserve the global methylation structure of COAD tumors?
+Project Update
+## Workflow
+### Data Preparation
 
+- Converted methylation beta values into a numeric matrix
+- Processed and organized the CpG annotation dataset
+- Verified matrix dimensions and data structure
+
+### Annotation-Based Cleanup
+The annotation-based filtering step has been completed.
+Removed probes:
+- Sex chromosome probes (chrX and chrY)
+- Probes with mismatches (Mismatches A or B > 0)
+- SNP-associated probes (SNPs 3, SNPs 5, SNPs Full > 0)
+- Cross-reactive probes
+
+Random probes were evaluated but no additional filtering was required after the previous cleanup steps.
+
+Consistency checks were performed after every filtering step.
+
+### Data Quality Assessment
+
+- Investigated missing values in the cleaned methylation matrix
+- Calculated the number of missing values per CpG
+- Identified invalid beta values (> 1)
+- Replaced invalid beta values with NA values
+
+### Missing Value Handling
+
+- Applied K-Nearest Neighbour (KNN) imputation
+- Verified that no missing values remained after imputation
+
+### Normalization
+
+The methylation data were normalized in two steps.
+
+#### Type I / Type II Probe Normalization
+- Applied BMIQ (Beta Mixture Quantile Dilation) normalization
+- Corrected probe design bias between Type I and Type II probes
+- Verified successful normalization using density plots and quality checks
+Can a reduced set of differentially methylated CpGs preserve the global methylation structure of COAD tumors?
+
+#### Sample-Level Normalization
+- Applied quantile normalization separately to tumor and normal samples
+- Verified preservation of CpG and sample identities after normalization
+- Evaluated sample distributions before and after normalization using boxplots
+
+### Differential Methylation Analysis
+- Calculated ΔBeta values between tumor and normal samples
+- Performed Welch two-sample t-tests for each CpG
+- Applied Benjamini–Hochberg (BH) multiple testing correction
+- Identified significantly differentially methylated CpGs
+- Classified CpGs as hypermethylated (ΔBeta > 0.2) or hypomethylated (ΔBeta < -0.2)
+- Generated volcano plots to visualize differential methylation patterns
+- Created result tables containing methylation differences, p-values and CpG classifications
+
+### Global Methylation Structure
+
+- Performed PCA using all CpGs
+- Performed PCA using significantly differentially methylated CpGs
+- Compared global methylation structure between tumor and normal samples
+- 
+### Tumor Subgroups
+- Performed clustering analysis
+- Investigated potential methylation-based tumor subgroups
+
+### CpG Subset Comparison
+- Determined how many top differentially methylated CpGs are required to reproduce the global methylation structure
+- Compared PCA results obtained from reduced CpG subsets
+
+### Age Association Analysis
+
+- Performed linear regression between top differentially methylated CpGs and patient age to find cg sites correlating with age 
+
+### Biological Interpretation
+- Investigated biologically relevant CpGs using literature
+- Explored known associations with colon adenocarcinoma (COAD)
+  
+### Conclusion
+- A subset can produce the global methylation structure 
+- It might possible to reduce the diagnostics panel to ensure efficiancy and cost reduction
+  
 ## Poster
 
 The final project poster can be viewed here:
