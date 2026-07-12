@@ -92,6 +92,11 @@ Can a reduced set of differentially methylated CpGs preserve the global methylat
 ### Conclusion
 - A subset can produce the global methylation structure 
 - It might possible to reduce the diagnostics panel to ensure efficiancy and cost reduction
+
+## Software
+- Version 4.6.0 of Rstudio was used
+- Packages: -Biocmanger: -Champ; used for BMIQ and gene annotation; -imputation by knn method
+            -ggplot: for aestetheic refinement of plots 
   
 ## Poster
 
