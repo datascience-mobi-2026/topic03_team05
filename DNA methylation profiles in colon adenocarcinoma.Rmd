@@ -1,0 +1,3346 @@
+---
+title: "DNA methylation profiles in colon adenocarcinoma"
+author: "Mustafa Yahya, Jan Schweitzer, Sofia Mustafina"
+date: "2026-05-23"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+## Data Preparation
+**Author:** *Mustafa*
+
+Convert the imported methylation data into a numeric CpG × sample matrix and replace invalid beta values (valid range [0,1]) with missing values (NA).
+
+```{r}
+# Convert the methylation table into a numeric matrix
+# with CpGs as rows and samples as columns
+cpg_ids <- methylation_data[[1]]
+sample_ids <- colnames(methylation_data)[-1]
+meth_values <- methylation_data[, -1]
+meth_values[] <- lapply(meth_values, as.numeric)
+meth_matrix <- as.matrix(meth_values)
+rownames(meth_matrix) <- cpg_ids
+colnames(meth_matrix) <- sample_ids
+
+# Verify the resulting matrix structure
+dim(meth_matrix)
+str(meth_matrix)
+summary(meth_matrix)
+```
+```{r}
+# Identify invalid beta values (>1) and replace them with NA
+sum(meth_matrix < 0, na.rm = TRUE)
+sum(meth_matrix > 1, na.rm = TRUE)
+
+beta_gt1_per_cpg <- rowSums(meth_matrix > 1, na.rm = TRUE)
+table(beta_gt1_per_cpg)
+
+# Replace invalid beta values with NA
+meth_matrix[meth_matrix > 1] <- NA
+
+# Final check
+sum(meth_matrix > 1, na.rm = TRUE)
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## Probe Filtering
+**Author:** *Mustafa*
+
+Use the CpG annotation to remove probes on sex chromosomes, probes with mismatches or known SNPs, cross-reactive probes, and random probes.
+
+```{r}
+# Prepare CpG annotation
+CpG_annotation <- as.data.frame(CpG_annotation)
+cpg_ids_anno <- CpG_annotation[[1]]
+anno_data <- CpG_annotation[, -1]
+rownames(anno_data) <- cpg_ids_anno
+str(anno_data)
+summary(anno_data)
+```
+
+### Sex Chromosome Filtering
+Remove CpGs on chromosomes X and Y because their methylation patterns are strongly influenced by biological sex.
+
+```{r}
+# Identify CpGs located on chromosomes X and Y
+unique(anno_data$Chromosome)
+sex_cpgs <- rownames(anno_data)[anno_data$Chromosome %in% c("chrX", "chrY")]
+length(sex_cpgs)
+
+# Remove sex chromosome CpGs from the methylation matrix
+meth_matrix_autosomal <- meth_matrix[
+  !rownames(meth_matrix) %in% sex_cpgs,]
+
+nrow(meth_matrix_autosomal)
+length(sex_cpgs) + nrow(meth_matrix_autosomal) == nrow(meth_matrix)
+```
+
+### Mismatch Probe Filtering
+Remove probes with mismatches that may reduce probe specificity.
+
+```{r}
+summary(anno_data[, c("Mismatches A", "Mismatches B")])
+
+# Identify probes with one or more mismatches
+mismatch_filter <- anno_data[["Mismatches A"]] > 0 |
+  anno_data[["Mismatches B"]] > 0
+
+summary(mismatch_filter)
+
+mismatch_cpgs <- rownames(anno_data)[mismatch_filter]
+length(mismatch_cpgs)
+
+# How many mismatch CpGs are still present in the autosomal matrix?
+remained_mismatches <- sum(
+  mismatch_cpgs %in% 
+    rownames(meth_matrix_autosomal))
+
+remained_mismatches
+
+# Remove mismatch_cpgs from meth_matrix_autosomal
+meth_matrix_autosomal_nomismatch <- meth_matrix_autosomal[
+  !rownames(meth_matrix_autosomal) %in% 
+    mismatch_cpgs,]
+
+# Verify the number of removed probes
+nrow(meth_matrix_autosomal) - 
+  nrow(meth_matrix_autosomal_nomismatch) == 
+  remained_mismatches
+```
+
+### SNP Probe Filtering
+Remove probes affected by known SNPs.
+
+```{r}
+summary(anno_data[, c("SNPs 3","SNPs 5","SNPs Full")])
+
+# Identify probes affected by SNPs
+snps_filter <- anno_data[["SNPs 3"]] > 0 |
+  anno_data[["SNPs 5"]] > 0 |
+  anno_data[["SNPs Full"]] > 0 
+  
+summary(snps_filter)
+snp_cpgs <- rownames(anno_data)[snps_filter]
+length(snp_cpgs) 
+
+# How many SNP-overlapping CpGs are still present in the current matrix?
+remained_snps <- sum(
+  snp_cpgs %in% 
+    rownames(meth_matrix_autosomal_nomismatch))  
+
+remained_snps
+
+# Remove snps_cpgs from meth_matrix_autosomal_nomismatch
+meth_matrix_autosomal_nomismatch_nosnp <- meth_matrix_autosomal_nomismatch[
+  !rownames(meth_matrix_autosomal_nomismatch) %in% 
+    snp_cpgs,]
+
+# Verify
+nrow(meth_matrix_autosomal_nomismatch) - 
+  nrow(meth_matrix_autosomal_nomismatch_nosnp) == 
+  remained_snps
+```
+
+### Cross-reactive Probe Filtering
+Remove cross-reactive probes that may bind to multiple genomic regions.
+
+```{r}
+summary(anno_data[["Cross-reactive"]])
+
+# Identify cross-reactive probes
+cross_reactive_filter <- anno_data[["Cross-reactive"]] > 0
+summary(cross_reactive_filter)
+cross_reactive_cpgs <- rownames(anno_data)[cross_reactive_filter]
+length(cross_reactive_cpgs)
+
+# How many cross-reactive CpGs are still present in the current matrix?
+remained_cross_reactive <- sum(
+  cross_reactive_cpgs %in%
+    rownames(meth_matrix_autosomal_nomismatch_nosnp))
+
+remained_cross_reactive
+
+# Remove cross-reactive probes
+meth_matrix_autosomal_nomismatch_nosnp_nocross <- meth_matrix_autosomal_nomismatch_nosnp[
+  !rownames(meth_matrix_autosomal_nomismatch_nosnp) %in%
+    cross_reactive_cpgs,]
+
+# Verify
+nrow(meth_matrix_autosomal_nomismatch_nosnp) -
+  nrow(meth_matrix_autosomal_nomismatch_nosnp_nocross) ==
+  remained_cross_reactive
+```
+
+### Random Probe Check
+Check whether random probes remain after probe filtering.
+
+```{r}
+random_filter <- anno_data[["Random"]]
+table(random_filter, useNA = "always")
+
+random_cpgs <- rownames(anno_data)[random_filter]
+length(random_cpgs)
+
+# How many Random CpGs are still present in the current matrix?
+remained_random <- sum(
+  random_cpgs %in%
+    rownames(meth_matrix_autosomal_nomismatch_nosnp_nocross))
+
+remained_random
+
+# No additional filtering required
+clean_meth_matrix <- meth_matrix_autosomal_nomismatch_nosnp_nocross
+
+# Number of removed CpGs
+nrow(clean_meth_matrix) - nrow(meth_matrix)
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## Missing Value Imputation
+**Author:** *Mustafa*
+
+Assess missing values and replace them separately in tumor and normal samples using K-Nearest Neighbors (KNN) imputation.
+
+```{r}
+# Missing Value Check
+sum(is.na(clean_meth_matrix))
+
+na_per_cpg <- rowSums(is.na(clean_meth_matrix))
+table(na_per_cpg)
+```
+```{r}
+# Prepare Tumor and Normal Matrices
+# 11A is normal tissue, 01A is tumor tissue
+colnames(clean_meth_matrix)
+
+tumor_matrix_prknn <- clean_meth_matrix[, 1:30]
+normal_matrix_prknn <- clean_meth_matrix[, 31:60]
+```
+
+### Install (KNN imputation package) once if needed:
+```{r}
+# if (!requireNamespace("BiocManager", quietly = TRUE))
+#   install.packages("BiocManager")
+# BiocManager::install("impute")
+```
+
+```{r}
+library(impute)
+
+# Impute tumor and normal samples separately using k = 10
+tumor_imputed <- impute.knn(tumor_matrix_prknn)$data
+normal_imputed <- impute.knn(normal_matrix_prknn)$data
+```
+
+```{r}
+# Combine and Validate Imputed Data
+meth_matrix_imputed <- cbind(tumor_imputed, normal_imputed)
+colnames(meth_matrix_imputed) <- colnames(clean_meth_matrix)
+
+# Confirm that all missing values were imputed
+sum(is.na(meth_matrix_imputed)) == 0
+
+# Confirm that observed values were not changed
+all(
+  clean_meth_matrix[!is.na(clean_meth_matrix)] ==
+    meth_matrix_imputed[!is.na(clean_meth_matrix)]
+)
+
+range (meth_matrix_imputed)
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## Plot Settings
+**Author:** *Mustafa*
+
+Load ggplot2 and define the common theme and font sizes used for all figures.
+
+```{r}
+# Install once if needed:
+# install.packages("ggplot2")
+
+library(ggplot2)
+
+# Define dark theme
+dark_theme <- theme(
+    plot.background = element_rect(fill = "#262626", color = "#262626"),
+    panel.background = element_rect(fill = "#262626", color = "#262626"),
+    panel.grid.major = element_line(color = "#444444"),
+    panel.grid.minor = element_line(color = "#333333"),
+    axis.text = element_text(color = "white"),
+    axis.title = element_text(color = "white"),
+    plot.title = element_text(color = "white", hjust = 0.5),
+    legend.title = element_text(color = "white"),
+    legend.text = element_text(color = "white"),
+    legend.background = element_rect(fill = "#262626", color = NA),
+    legend.key = element_rect(fill = "#262626", color = NA)
+  )
+
+# Define common poster font sizes
+title_size <- 24
+subtitle_size <- 18
+axis_title_size <- 20
+axis_text_size <- 18
+legend_title_size <- 18
+legend_text_size <- 16
+annotation_size <- 7
+
+poster_theme <- theme(
+  plot.title.position = "plot",
+  plot.title = element_text(
+    size = title_size,
+    face = "bold",
+    color = "white",
+    hjust = 0.5
+  ),
+  plot.subtitle = element_text(
+    size = subtitle_size,
+    color = "white",
+    hjust = 0.5
+  ),
+  axis.title = element_text(
+    size = axis_title_size,
+    color = "white"
+  ),
+  axis.text = element_text(
+    size = axis_text_size,
+    color = "white"
+  ),
+  legend.title = element_text(
+    size = legend_title_size,
+    color = "white"
+  ),
+  legend.text = element_text(
+    size = legend_text_size,
+    color = "white"
+  )
+)
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## Beta Mixture Quantile Normalization (BMIQ)
+**Author:** *Mustafa*
+
+Correct the technical bias between Type I and Type II probes using BMIQ before downstream analyses.
+
+```{r}
+# relevant column is Design
+colnames(anno_data)
+
+# Match the annotation to the imputed methylation matrix
+anno_bmiq <- anno_data[
+  match(rownames(meth_matrix_imputed), rownames(anno_data)),]
+
+all(rownames(anno_bmiq) == rownames(meth_matrix_imputed))
+
+# Create the probe design vector required for BMIQ (1 = Type I, 2 = Type II)
+design.v <- ifelse(anno_bmiq$Design == "I", 1, 2)
+
+# Verify the design vector
+table(design.v)
+length(design.v) == nrow(meth_matrix_imputed)
+```
+
+### ChAMP Package installation:
+
+```{r}
+# Install once if needed:
+# BiocManager::install("ChAMP")
+```
+
+### Perform BMIQ normalization
+
+```{r}
+library(ChAMP)
+
+meth_matrix_bmiq <- champ.norm(
+  beta = meth_matrix_imputed,
+  method = "BMIQ",
+  plotBMIQ = FALSE,
+  arraytype = "450K",
+  cores = 3
+)
+```
+
+### Verify the normalized matrix
+
+```{r}
+all(dim(meth_matrix_bmiq) == dim(meth_matrix_imputed))
+sum(is.na(meth_matrix_bmiq))
+range(meth_matrix_bmiq, na.rm = TRUE)
+identical(rownames(meth_matrix_bmiq), rownames(meth_matrix_imputed))
+identical(colnames(meth_matrix_bmiq), colnames(meth_matrix_imputed))
+```
+
+Distributions before vs. after BMIQ 
+```{r}
+type1_idx <- design.v == 1
+type2_idx <- design.v == 2
+sample_id <- 1
+
+#Before BMIQ
+before_df <- data.frame(
+  Beta = c(
+    meth_matrix_imputed[type1_idx, sample_id],
+    meth_matrix_imputed[type2_idx, sample_id]
+  ),
+  Probe_Type = c(
+    rep("Type I", sum(type1_idx)),
+    rep("Type II", sum(type2_idx))
+  )
+)
+
+ggplot(
+  before_df,
+  aes(
+    x = Beta,
+    color = Probe_Type
+  )
+) +
+  geom_density(linewidth = 1) +
+  scale_color_manual(
+    values = c(
+      "Type I" = "#00bfc4",
+      "Type II" = "#e82b00"
+    )
+  ) +
+  labs(
+    title = "Before BMIQ",
+    x = "Beta value",
+    y = "Density"
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme +
+  theme(
+  legend.spacing.y = unit(0.4, "cm")
+)
+
+# After BMIQ
+after_df <- data.frame(
+  Beta = c(
+    meth_matrix_bmiq[type1_idx, sample_id],
+    meth_matrix_bmiq[type2_idx, sample_id]
+  ),
+  Probe_Type = c(
+    rep("Type I", sum(type1_idx)),
+    rep("Type II", sum(type2_idx))
+  )
+)
+
+ggplot(
+  after_df,
+  aes(
+    x = Beta,
+    color = Probe_Type
+  )
+) +
+  geom_density(linewidth = 1) +
+  scale_color_manual(
+    values = c(
+      "Type I" = "#00bfc4",
+      "Type II" = "#e82b00"
+    )
+  ) +
+  labs(
+    title = "After BMIQ",
+    x = "Beta value",
+    y = "Density"
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme +
+  theme(
+  legend.spacing.y = unit(0.4, "cm")
+)
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## Quantile Normalization
+**Author:** *Jan*
+
+Normalize tumor and normal samples separately using quantile normalization.
+Our main goal was to identify biologically meaningful methylation differences between tumor and normal tissue. Therefore, we normalized both groups separately to avoid artificially reducing these differences through joint normalization.
+
+```{r}
+#seperate our dataset into two susets containing tumor samples and normal tissue samples to normalize them independantly 
+tumor_matrix_preqn <- meth_matrix_bmiq[, 1:30]
+normal_matrix_preqn <- meth_matrix_bmiq[, 31:60]
+qn <- function(mat) {
+  #make sure our tumor matrixes are indeed matrixes 
+  mat <- as.matrix(mat)
+  #sort columns from lowest ß-value to highest 
+  mat_sorted <- apply(mat, 2, sort, na.last = TRUE)
+  #calculate the means of every row and by that attaining a value for every "rank" 
+  row_means <- rowMeans(mat_sorted, na.rm = TRUE)
+  #create empty matrix with dimensions of our preqn matrixes
+  normalized_mat <- matrix(NA,
+                           nrow = nrow(mat),
+                           ncol = ncol(mat))
+  #fill the empty matrix by giving our preqn matrixes ranks and matching these ranks to the equivalent values of the ranks of the sorted means
+  for(i in 1:ncol(mat)) {
+    #creating an integer vector that sorts the positions of our preqn matrixes by value e.g (2,3,1) because cg2 might be the lowest and thus is the lowest in the order 
+    ord <- order(mat[, i])
+    #filling th new matrix according to the matched ranks meaning the lowest mean from "row means" is being matched to the spot with the lowest value (row) in the preqn matrix determined by "ord" in this runs column
+    normalized_mat[ord, i] <- row_means
+  }
+  #filling in the correct row names and column names fro the preqn matrix
+  rownames(normalized_mat) <- rownames(mat)
+  colnames(normalized_mat) <- colnames(mat)
+  
+  return(normalized_mat)
+}
+#exercise function
+qn_tumor_matrix<- qn(tumor_matrix_preqn)
+qn_normal_matrix<- qn(normal_matrix_preqn)
+#combine tumor and normal matrixes to again have one with 60 colums 
+meth_matrix_qn <- cbind(qn_tumor_matrix, qn_normal_matrix)
+#check if beta values are still between 0 and 1 for every created matrix 
+range(qn_tumor_matrix)
+range(qn_normal_matrix)
+range(meth_matrix_qn)
+#checking the result by sorting the normalized beta values again and then subtracting the maximum of a row from the minimum as every sample should now have the same distribution the closer the maximum of "range_diff" is the zero the better the normalization worked
+sorted_qn <- apply(qn_tumor_matrix, 2, sort)
+
+range_diff <- apply(sorted_qn, 1, function(x) max(x) - min(x))
+
+max(range_diff)
+```
+
+```{r}
+# Create short sample IDs for visualization
+short_sample_ids <- c(
+  paste0("T", 1:30),
+  paste0("N", 1:30)
+)
+short_sample_ids
+length(short_sample_ids)
+
+# Create short tumor sample IDs for visualization
+tumor_sample_ids <- paste0("T", 1:30)
+```
+
+```{r}
+# Before QN
+boxplot(
+  meth_matrix_bmiq,
+  names = short_sample_ids,
+  main = "Before QN",
+  outline = FALSE,
+  las = 2,
+  col = c(
+    rep("#00bfc4", 30),
+    rep("#e82b00", 30)
+  ),
+  cex.axis = 0.7
+)
+
+legend(
+  "bottom",
+  legend = c("Tumor", "Normal"),
+  fill = c("#00bfc4", "#e82b00"),
+  horiz = TRUE,
+  bty = "n",
+  inset = c(0, -0.2),
+  xpd = TRUE
+)
+
+# After QN
+boxplot(
+  meth_matrix_qn,
+  names = short_sample_ids,
+  main = "After QN",
+  outline = FALSE,
+  las = 2,
+  col = c(
+    rep("#00bfc4", 30),
+    rep("#e82b00", 30)
+  ),
+  cex.axis = 0.7
+)
+
+legend(
+  "bottom",
+  legend = c("Tumor", "Normal"),
+  fill = c("#00bfc4", "#e82b00"),
+  horiz = TRUE,
+  bty = "n",
+  inset = c(0, -0.2),
+  xpd = TRUE
+)
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## Differential Methylation Analysis
+**Author:** *Mustafa*
+
+Identify differentially methylated CpGs between tumor and normal samples using ΔBeta, Welch's t-test on M-values, and Benjamini–Hochberg correction.
+
+```{r}
+# Use the final cleaned and normalized methylation matrix
+meth_matrix_final <- meth_matrix_qn
+group <- c(rep("Tumor", 30), rep("Normal", 30))
+
+# Calculate mean beta values and ΔBeta for each CpG
+tumor_matrix_final <- meth_matrix_final[, 1:30]
+normal_matrix_final <- meth_matrix_final[, 31:60]
+
+tumor_mean <- rowMeans(tumor_matrix_final)
+normal_mean <- rowMeans(normal_matrix_final)
+
+delta_beta <- tumor_mean - normal_mean
+
+summary(delta_beta)
+```
+
+We transformed beta values to M-values because beta values are bounded between 0 and 1, whereas M-values are unbounded and more suitable for Welch's t-test.
+
+```{r}
+# Convert beta values to M-values for statistical testing
+m_matrix_final <- log2(meth_matrix_final / (1 - meth_matrix_final))
+range(m_matrix_final)
+
+```
+
+```{r}
+# Run a two-sided Welch's t-test for each CpG
+p_values <- apply(m_matrix_final, 1, function(x) {
+  t.test(x[1:30], x[31:60])$p.value
+})
+
+length(p_values)
+summary(p_values)
+sum(is.na(p_values))
+```
+
+```{r}
+# Adjust p-values and classify significant CpGs
+adjusted_p_values <- p.adjust(p_values, method = "BH")
+
+summary(adjusted_p_values)
+
+sum(p_values < 0.05)
+sum(adjusted_p_values < 0.05)
+
+# Classify CpGs
+status <- rep("Not significant", length(delta_beta))
+
+status[delta_beta > 0.2 & adjusted_p_values < 0.05] <- "Hypermethylated"
+status[delta_beta < -0.2 & adjusted_p_values < 0.05] <- "Hypomethylated"
+
+table(status)
+```
+
+Visualize the differential methylation results with a volcano plot.
+
+```{r}
+# Prepare data for the volcano plot
+volcano_df <- data.frame(
+  delta_beta = delta_beta,
+  adjusted_p_value = adjusted_p_values,
+  status = status
+)
+
+ggplot(
+  volcano_df,
+  aes(
+    x = delta_beta,
+    y = -log10(adjusted_p_value),
+    color = status
+  )
+) +
+  geom_point(size = 0.7) +
+  scale_color_manual(
+    values = c(
+      "Hypomethylated" = "#e82b00",
+      "Hypermethylated" = "#00bfc4",
+      "Not significant" = "grey"
+    )
+  ) +
+  geom_hline(
+    yintercept = -log10(0.05),
+    linetype = "dashed",
+    linewidth = 1,
+    color = "white"
+  ) +
+  geom_vline(
+    xintercept = c(-0.2, 0.2),
+    linetype = "dashed",
+    linewidth = 1,
+    color = "white"
+  ) +
+  annotate(
+    "text",
+    x = -0.61,
+    y = 31.5,
+    label = "Hypomethylated in tumor",
+    color = "#e82b00",
+    size = annotation_size,
+    hjust = 0
+  ) +
+  annotate(
+    "text",
+    x = -0.1,
+    y = 31.5,
+    label = "Not significant",
+    color = "grey",
+    size = annotation_size,
+    hjust = 0
+  ) +
+  annotate(
+    "text",
+    x = 0.29,
+    y = 31.5,
+    label = "Hypermethylated in tumor",
+    color = "#00bfc4",
+    size = annotation_size,
+    hjust = 0
+  ) +
+  coord_cartesian(
+    xlim = c(-0.65, 0.72),
+    ylim = c(0, 33),
+    expand = FALSE
+  ) +
+  labs(
+    title = "Differential DNA Methylation",
+    x = "Differential methylation (ΔBeta)",
+    y = "-log10(adjusted p-value)"
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme +
+  
+ poster_theme +
+theme(legend.position = "none")
+```
+
+```{r}
+# Save the figure for the poster
+#ggsave(
+#  "volcano.png",
+#  width = 12,
+#  height = 8,
+#  units = "in",
+#  dpi = 600
+#)
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## Global Methylation Structure
+**Author:** *Mustafa*
+
+Explore the global methylation structure of tumor and normal samples using different methylation-based CpG groups and principal component analysis (PCA).
+
+```{r}
+# Extract CpG IDs by methylation status
+hyper_cpgs <- rownames(meth_matrix_final)[status == "Hypermethylated"]
+hypo_cpgs <- rownames(meth_matrix_final)[status == "Hypomethylated"]
+
+diffmeth_cpgs <- rownames(meth_matrix_final)[
+  status %in% c("Hypermethylated", "Hypomethylated")]
+
+# Create beta-value matrices for each CpG subset
+hyper_beta_matrix <- meth_matrix_final[hyper_cpgs, ]
+hypo_beta_matrix <- meth_matrix_final[hypo_cpgs, ]
+diffmeth_beta_matrix <- meth_matrix_final[diffmeth_cpgs, ]
+
+# Checks
+dim(hyper_beta_matrix)
+dim(hypo_beta_matrix)
+dim(diffmeth_beta_matrix)
+```
+
+```{r}
+# PCA Using All CpGs
+pca_all <- prcomp(
+  t(meth_matrix_final),
+  center = TRUE,
+  scale. = FALSE
+)
+
+# Percentage of variance explained by each principal component
+var_explained_all <- summary(pca_all)$importance[2, ] * 100
+pc1_var_all <- round(var_explained_all[1], 1)
+pc2_var_all <- round(var_explained_all[2], 1)
+
+# PCA coordinates for plotting
+pca_all_df <- data.frame(
+  PC1 = pca_all$x[, 1],
+  PC2 = pca_all$x[, 2],
+  Sample = short_sample_ids,
+  Group = c(rep("Tumor", 30), rep("Normal", 30))
+)
+
+# Plot
+ggplot(
+  pca_all_df,
+  aes(x = PC1, y = PC2, color = Group)
+) +
+  geom_point(size = 3) +
+  scale_color_manual(
+    values = c(
+      "Normal" = "#e82b00",
+      "Tumor" = "#00bfc4"
+    )
+  ) +
+  labs(
+    title = "PCA Using All CpGs",
+    x = paste0("PC1 (", pc1_var_all, "%)"),
+    y = paste0("PC2 (", pc2_var_all, "%)")
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme
+```
+
+```{r}
+# PCA using all significantly differentially methylated CpGs (DMPs)
+pca_diffmeth <- prcomp(
+  t(diffmeth_beta_matrix),
+  center = TRUE,
+  scale. = FALSE
+)
+
+var_explained_diffmeth <- summary(pca_diffmeth)$importance[2, ] * 100
+pc1_var_diffmeth <- round(var_explained_diffmeth[1], 1)
+pc2_var_diffmeth <- round(var_explained_diffmeth[2], 1)
+
+pca_diffmeth_df <- data.frame(
+  PC1 = pca_diffmeth$x[, 1],
+  PC2 = pca_diffmeth$x[, 2],
+  Sample = short_sample_ids,
+  Group = c(rep("Tumor", 30), rep("Normal", 30))
+)
+
+# Plot
+ggplot(
+  pca_diffmeth_df,
+  aes(x = PC1, y = PC2, color = Group)
+) +
+  geom_point(size = 3) +
+  scale_color_manual(
+    values = c(
+      "Normal" = "#e82b00",
+      "Tumor" = "#00bfc4"
+    )
+  ) +
+  labs(
+    title = "PCA Using Significantly Differentially Methylated CpGs",
+    x = paste0("PC1 (", pc1_var_diffmeth, "%)"),
+    y = paste0("PC2 (", pc2_var_diffmeth, "%)")
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme
+```
+
+```{r}
+# PCA using hypermethylated CpGs
+pca_hyper <- prcomp(
+  t(hyper_beta_matrix),
+  center = TRUE,
+  scale. = FALSE
+)
+
+var_explained_hyper <- summary(pca_hyper)$importance[2, ] * 100
+pc1_var_hyper <- round(var_explained_hyper[1], 1)
+pc2_var_hyper <- round(var_explained_hyper[2], 1)
+
+pca_hyper_df <- data.frame(
+  PC1 = pca_hyper$x[, 1],
+  PC2 = pca_hyper$x[, 2],
+  Sample = short_sample_ids,
+  Group = c(rep("Tumor", 30), rep("Normal", 30))
+)
+
+# Plot
+ggplot(
+  pca_hyper_df,
+  aes(x = PC1, y = PC2, color = Group)
+) +
+  geom_point(size = 3) +
+  scale_color_manual(
+    values = c(
+      "Normal" = "#e82b00",
+      "Tumor" = "#00bfc4"
+    )
+  ) +
+  labs(
+    title = "PCA Using Hypermethylated CpGs",
+    x = paste0("PC1 (", pc1_var_hyper, "%)"),
+    y = paste0("PC2 (", pc2_var_hyper, "%)")
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme
+```
+
+```{r}
+# PCA using hypomethylated CpGs
+pca_hypo <- prcomp(
+  t(hypo_beta_matrix),
+  center = TRUE,
+  scale. = FALSE
+)
+
+var_explained_hypo <- summary(pca_hypo)$importance[2, ] * 100
+pc1_var_hypo <- round(var_explained_hypo[1], 1)
+pc2_var_hypo <- round(var_explained_hypo[2], 1)
+
+pca_hypo_df <- data.frame(
+  PC1 = pca_hypo$x[, 1],
+  PC2 = pca_hypo$x[, 2],
+  Sample = short_sample_ids,
+  Group = c(rep("Tumor", 30), rep("Normal", 30))
+)
+
+# Plot
+ggplot(
+  pca_hypo_df,
+  aes(x = PC1, y = PC2, color = Group)
+) +
+  geom_point(size = 3) +
+  scale_color_manual(
+    values = c(
+      "Normal" = "#e82b00",
+      "Tumor" = "#00bfc4"
+    )
+  ) +
+  labs(
+    title = "PCA Using Hypomethylated CpGs",
+    x = paste0("PC1 (", pc1_var_hypo, "%)"),
+    y = paste0("PC2 (", pc2_var_hypo, "%)")
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## Tumor Methylation Structure and Clustering
+**Author:** *Mustafa*
+
+Explore the methylation structure within tumor samples using PCA and evaluate potential sample clusters using the elbow and silhouette methods.
+
+```{r}
+# Restrict the DMP matrix to tumor samples
+tumor_diffmeth_matrix <- diffmeth_beta_matrix[, 1:30]
+
+# PCA on tumor samples using significantly differentially methylated CpGs
+pca_tumor_diffmeth <- prcomp(
+  t(tumor_diffmeth_matrix),
+  center = TRUE,
+  scale. = FALSE
+)
+
+var_explained_tumor_diffmeth <- summary(pca_tumor_diffmeth)$importance[2, ] * 100
+pc1_var_tumor_diffmeth <- round(var_explained_tumor_diffmeth[1], 1)
+pc2_var_tumor_diffmeth <- round(var_explained_tumor_diffmeth[2], 1)
+
+pca_tumor_diffmeth_df <- data.frame(
+  PC1 = pca_tumor_diffmeth$x[, 1],
+  PC2 = pca_tumor_diffmeth$x[, 2],
+  Sample = short_sample_ids[1:30],
+  Group = rep("Tumor", 30)
+)
+
+# Plot
+ggplot(
+  pca_tumor_diffmeth_df,
+  aes(x = PC1, y = PC2)
+) +
+  geom_point(size = 3, color = "#00bfc4") +
+  labs(
+    title = "PCA on Tumor Samples Using Significantly Differentially Methylated CpGs",
+    x = paste0("PC1 (", pc1_var_tumor_diffmeth, "%)"),
+    y = paste0("PC2 (", pc2_var_tumor_diffmeth, "%)")
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme
+```
+
+Evaluate the number of clusters
+
+```{r}
+# Elbow method
+set.seed(123)
+wss <- numeric(10)
+for (k in 1:10) {
+  wss[k] <- kmeans(
+    pca_tumor_diffmeth$x[, 1:2],
+    centers = k,
+    nstart = 25
+  )$tot.withinss
+
+}
+
+plot(
+  1:10,
+  wss,
+  type = "b",
+  pch = 16,
+  xlab = "Number of clusters (k)",
+  ylab = "Total within-cluster sum of squares",
+  main = "Elbow Method"
+)
+
+# Silhouett Method
+library(cluster)
+sil_width <- numeric(10)
+for(k in 2:10){
+  km <- kmeans(
+    pca_tumor_diffmeth$x[,1:2],
+    centers = k,
+    nstart = 25
+  )
+  sil <- silhouette(
+    km$cluster,
+    dist(pca_tumor_diffmeth$x[,1:2])
+  )
+
+  sil_width[k] <- mean(sil[,3])
+}
+
+plot(
+  2:10,
+  sil_width[2:10],
+  type = "b",
+  pch = 16,
+  xlab = "Number of clusters (k)",
+  ylab = "Average silhouette width",
+  main = "Silhouette Method"
+)
+```
+
+Apply k-means clustering with k = 2
+
+```{r}
+set.seed(123)
+
+kmeans_result <- kmeans(
+  pca_tumor_diffmeth$x[, 1:2],
+  centers = 2
+)
+
+pca_tumor_diffmeth_df$Cluster <- factor(kmeans_result$cluster)
+
+# Plot
+ggplot(
+  pca_tumor_diffmeth_df,
+  aes(
+    x = PC1,
+    y = PC2,
+    color = Cluster
+  )
+) +
+  geom_point(size = 3) +
+  theme_minimal() +
+  dark_theme + 
+  scale_color_manual(
+    values = c(
+      "1" = "#00bfc4",
+      "2" = "#e82b00"
+    )
+  )
+```
+
+```{r}
+library(plotly)
+
+# Visualize the clusters in three dimensions
+plot_ly(
+  x = pca_tumor_diffmeth$x[,1],
+  y = pca_tumor_diffmeth$x[,2],
+  z = pca_tumor_diffmeth$x[,3],
+  type = "scatter3d",
+  mode = "markers",
+  color = factor(kmeans_result$cluster),
+  colors = c("#e82b00", "#00bfc4")
+)
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## DMP-Based CpG Ranking
+**Author:** *Jan*
+
+Rank significantly differentially methylated CpGs by their absolute ΔBeta values and evaluate how well reduced CpG sets preserve the global methylation structure of tumor samples.
+
+```{r}
+# Rank DMPs by absolute Δβ and create reduced CpG subsets
+ranked_cpgs <- names(
+  sort(abs(delta_beta[diffmeth_cpgs]), decreasing = TRUE))
+
+length(ranked_cpgs) == length(diffmeth_cpgs)
+length(ranked_cpgs)
+
+# Create Subsets with x most differentially methylated cpgs
+top10_cpgs <- ranked_cpgs[1:10]
+top50_cpgs <- ranked_cpgs[1:50]
+top100_cpgs <- ranked_cpgs[1:100]
+top250_cpgs <- ranked_cpgs[1:250]
+top500_cpgs <- ranked_cpgs[1:500]
+top1000_cpgs <- ranked_cpgs[1:1000]
+top2000_cpgs <- ranked_cpgs[1:2000]
+top3000_cpgs <- ranked_cpgs[1:3000]
+top4000_cpgs <- ranked_cpgs[1:4000]
+top5000_cpgs <- ranked_cpgs[1:5000]
+top7500_cpgs <- ranked_cpgs[1:7500]
+top10000_cpgs <- ranked_cpgs[1:10000]
+top12500_cpgs <- ranked_cpgs[1:12500]
+top15000_cpgs <- ranked_cpgs[1:15000]
+top17500_cpgs <- ranked_cpgs[1:17500]
+top20000_cpgs <- ranked_cpgs[1:20000]
+
+top10_tumor_matrix <- tumor_diffmeth_matrix[top10_cpgs,]
+top50_tumor_matrix <- tumor_diffmeth_matrix[top50_cpgs, ]
+top100_tumor_matrix <- tumor_diffmeth_matrix[top100_cpgs, ]
+top250_tumor_matrix <- tumor_diffmeth_matrix[top250_cpgs, ]
+top500_tumor_matrix <- tumor_diffmeth_matrix[top500_cpgs, ]
+top1000_tumor_matrix <- tumor_diffmeth_matrix[top1000_cpgs, ]
+top2000_tumor_matrix <- tumor_diffmeth_matrix[top2000_cpgs, ]
+top3000_tumor_matrix <- tumor_diffmeth_matrix[top3000_cpgs, ]
+top4000_tumor_matrix <- tumor_diffmeth_matrix[top4000_cpgs, ]
+top5000_tumor_matrix <- tumor_diffmeth_matrix[top5000_cpgs, ]
+top7500_tumor_matrix <- tumor_diffmeth_matrix[top7500_cpgs, ]
+top10000_tumor_matrix <- tumor_diffmeth_matrix[top10000_cpgs, ]
+top12500_tumor_matrix <- tumor_diffmeth_matrix[top12500_cpgs, ]
+top15000_tumor_matrix <- tumor_diffmeth_matrix[top15000_cpgs, ]
+top17500_tumor_matrix <- tumor_diffmeth_matrix[top17500_cpgs, ]
+top20000_tumor_matrix <- tumor_diffmeth_matrix[top20000_cpgs, ]
+
+```
+
+Comparing the Global Methylation Structure of Reduced CpG Sets Using Pairwise Euclidean Distance Matrices.
+
+```{r}
+distance_anlysis <- function(size_tumor_matrix, sub_name){
+  #transpose matrix because of nature of command which takes distance between rows and then forming of a distance matrix  
+  tumor_dist <- dist(t(size_tumor_matrix),
+                   method = "euclidean")
+  as.matrix(tumor_dist)
+  #use shorter names in plot espacially just for aesthetics 
+  attr(tumor_dist, "Labels") <- tumor_sample_ids
+  #hirachial clustering according to smallest variance inside clusters 
+  tumor_hclust <- hclust(tumor_dist,
+                       method = "ward.D2")
+  #plotting of hierarchical cluster in dendogram, cluster quantity (k) of two determined earlier by elbow method 
+  plot(tumor_hclust,
+     main = "Hierarchical clustering of tumor samples",
+     xlab = "Distnace of samples",
+     sub = sub_name ,
+     cex=0.4)
+  #cluster returns a vector with 1 or 2 for every Tumor assigning every tumor to a cluster 
+  cluster <- cutree(tumor_hclust, k = 2)
+  return(cluster)
+}
+
+cluster_top10 <-distance_anlysis(top10_tumor_matrix, "top10")
+cluster_top50 <-distance_anlysis(top50_tumor_matrix, "top50")
+cluster_top100 <-distance_anlysis(top100_tumor_matrix, "top100")
+cluster_top250 <-distance_anlysis(top250_tumor_matrix, "top250")
+cluster_top500 <-distance_anlysis(top500_tumor_matrix, "top500")
+cluster_top1000 <-distance_anlysis(top1000_tumor_matrix, "top1000")
+cluster_top2000 <-distance_anlysis(top2000_tumor_matrix, "top2000")
+cluster_top3000 <-distance_anlysis(top3000_tumor_matrix, "top3000")
+cluster_top4000 <-distance_anlysis(top4000_tumor_matrix, "top4000")
+cluster_top5000 <-distance_anlysis(top5000_tumor_matrix, "top5000")
+cluster_top7500 <-distance_anlysis(top7500_tumor_matrix, "top7500")
+cluster_top10000 <-distance_anlysis(top10000_tumor_matrix, "top10000")
+cluster_top12500 <-distance_anlysis(top12500_tumor_matrix, "top12500")
+cluster_top15000 <-distance_anlysis(top15000_tumor_matrix, "top15000")
+cluster_top17500 <-distance_anlysis(top17500_tumor_matrix, "top17500")
+cluster_top20000 <-distance_anlysis(top20000_tumor_matrix, "top20000")
+plot_clustered_pca <- function(matrix, cluster, description){
+  #calculation of pca
+  pca <- prcomp(
+    t(matrix),
+    center = TRUE,
+    scale. = FALSE
+  )
+  #summary(pca)$importance is a matrix and in row two ist the explained variance of every principle component 
+  var_explained <- summary(pca)$importance[2, ] * 100
+  #creating a data frame with all the necessary information; PC1 and PC2 coordinates, the names, and the cluster every tumor has been assigend to; for ggplot to plot the PCA correctly (row after row)
+  pca_df <- data.frame(
+    PC1 = pca$x[, 1],
+    PC2 = pca$x[, 2],
+    Sample = short_sample_ids[1:30],
+    Cluster = factor(cluster)
+  )
+  #plotting pca with all the information from the dataframe 
+  ggplot(
+    pca_df,
+    aes(x = PC1, y = PC2, color = Cluster)
+  ) +
+    geom_point(size = 3) +
+    scale_color_manual(
+      values = c(
+        "1" = "#00bfc4",
+        "2" = "#e82b00"
+      )
+    ) +
+    #Shows description and the explained variance previously calculated in var_explained
+    labs(
+      title = description,
+      x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+      y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+    ) +
+    theme_minimal(base_size = 14) +
+    dark_theme
+}
+
+plot_clustered_pca(top10_tumor_matrix, cluster_top10, "Top 10 CpGs")
+plot_clustered_pca(top50_tumor_matrix, cluster_top50, "Top 50 CpGs")
+plot_clustered_pca(top100_tumor_matrix, cluster_top100, "Top 100 CpGs")
+plot_clustered_pca(top250_tumor_matrix, cluster_top250, "Top 250 CpGs")
+plot_clustered_pca(top500_tumor_matrix, cluster_top500, "Top 500 CpGs")
+plot_clustered_pca(top1000_tumor_matrix, cluster_top1000, "Top 1000 CpGs")
+plot_clustered_pca(top2000_tumor_matrix, cluster_top2000, "Top 2000 CpGs")
+plot_clustered_pca(top3000_tumor_matrix, cluster_top3000, "Top 3000 CpGs")
+plot_clustered_pca(top4000_tumor_matrix, cluster_top4000, "Top 5000 CpGs")
+plot_clustered_pca(top5000_tumor_matrix, cluster_top5000, "Top 5000 CpGs")
+plot_clustered_pca(top7500_tumor_matrix, cluster_top7500, "Top 7500 CpGs")
+plot_clustered_pca(top10000_tumor_matrix, cluster_top10000, "Top 10000 CpGs")
+plot_clustered_pca(top12500_tumor_matrix, cluster_top12500, "Top 12500 CpGs")
+plot_clustered_pca(top15000_tumor_matrix, cluster_top15000, "Top 15000 CpGs")
+plot_clustered_pca(top17500_tumor_matrix, cluster_top17500, "Top 17500 CpGs")
+plot_clustered_pca(top20000_tumor_matrix, cluster_top20000, "Top 20000 CpGs")
+
+```
+
+```{r}
+#Calculate the reference distance matrix using all differentially methylated CpGs, representing the global methylation structure
+reference_dist <- dist(
+  t(tumor_diffmeth_matrix),
+  method = "euclidean"
+)
+distance_correlation <- function(subset_matrix, reference_dist){
+#creating distance matrix of chosen subset
+  subset_dist <- dist(
+    t(subset_matrix),
+    method = "euclidean"
+  )
+#calculating the pearson correlation between these two matrixes two determine how accurate the subset matrix depics the global methylation structure 
+  correlation <- cor(
+    as.vector(reference_dist),
+    as.vector(subset_dist),
+    method = "pearson"
+  )
+
+  return(correlation)
+
+}
+cor_top10 <- distance_correlation(top10_tumor_matrix, reference_dist)
+cor_top50 <- distance_correlation(top50_tumor_matrix, reference_dist)
+cor_top100 <- distance_correlation(top100_tumor_matrix, reference_dist)
+cor_top250 <- distance_correlation(top250_tumor_matrix, reference_dist)
+cor_top500 <- distance_correlation(top500_tumor_matrix, reference_dist)
+cor_top1000 <- distance_correlation(top1000_tumor_matrix, reference_dist)
+cor_top2000 <- distance_correlation(top2000_tumor_matrix, reference_dist)
+cor_top3000 <- distance_correlation(top3000_tumor_matrix, reference_dist)
+cor_top4000 <- distance_correlation(top4000_tumor_matrix, reference_dist)
+cor_top5000 <- distance_correlation(top5000_tumor_matrix, reference_dist)
+cor_top7500 <- distance_correlation(top7500_tumor_matrix, reference_dist)
+cor_top10000 <- distance_correlation(top10000_tumor_matrix, reference_dist)
+cor_top12500 <- distance_correlation(top12500_tumor_matrix, reference_dist)
+cor_top15000 <- distance_correlation(top15000_tumor_matrix, reference_dist)
+cor_top17500 <- distance_correlation(top17500_tumor_matrix, reference_dist)
+cor_top20000 <- distance_correlation(top20000_tumor_matrix, reference_dist)
+#creating a dataframe to better review the results and plot with ggplot
+correlations <- data.frame(
+  CpGs = c(10,50,100,250,500,1000, 2000,3000, 4000, 5000, 7500, 10000,12500, 15000,17500, 20000),
+  Correlation = c(
+    cor_top10,
+    cor_top50,
+    cor_top100,
+    cor_top250,
+    cor_top500,
+    cor_top1000,
+    cor_top2000,
+    cor_top3000,
+    cor_top4000,
+    cor_top5000,
+    cor_top7500,
+    cor_top10000,
+    cor_top12500,
+    cor_top15000,
+    cor_top17500,
+    cor_top20000
+  )
+)
+correlations
+
+# Plot
+ggplot(
+  correlations,
+  aes(x = CpGs, y = Correlation)
+) +
+  geom_line(
+    color = "#00bfc4",
+    linewidth = 1
+  ) +
+  geom_point(
+    color = "#00bfc4",
+    size = 3
+  ) +
+  annotate( 
+    "text",
+    x = 15000,
+    y = 0.92,
+    label = "Threshold = 0.90",
+    color = "#e82b00",
+    hjust = 0,
+    size = 7
+  ) +
+  geom_hline(
+    yintercept = 0.90,
+    color = "#e82b00",
+    label = "Threshold = 0.90",
+    linetype = "dashed",
+    linewidth = 1
+  ) +
+  labs(
+    title = "Preservation of the Global Methylation Structure",
+    x = "Number of Top Differentially Methylated CpGs",
+    y = "Pearson Correlation to Reference"
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme +
+  theme(
+    plot.title.position = "plot",
+    plot.title = element_text(
+      color = "white",
+      hjust = 0.5,
+      size = 28,
+      face = "bold"
+    ),
+    axis.title = element_text(
+      color = "white",
+      size = 24
+    ),
+    axis.text = element_text(
+      color = "white",
+      size = 20
+    )
+  )
+```
+```{r}
+threshold <- 0.90
+min_cpgs_90 <- correlations$CpGs[
+  which(correlations$Correlation >= threshold)[1]]
+min_cpgs_90
+```
+-----------------------------------------------------------------------------------------------------------------
+
+## PCA-Based CpG Ranking and Strategy Comparison
+**Author:** *Mustafa*
+
+Rank CpGs by their combined loadings on PC1–PC3, compare the PCA-based and DMP-based subsets, and validate the selected subsets using tumor cluster preservation.
+
+```{r}
+summary(pca_tumor_diffmeth)
+
+# Rank CpGs using their combined loadings on PC1–PC3
+combined_loading <- sqrt(
+  pca_tumor_diffmeth$rotation[,1]^2 +
+  pca_tumor_diffmeth$rotation[,2]^2 +
+  pca_tumor_diffmeth$rotation[,3]^2
+)
+ranked_pca_cpgs <- names(
+  sort(combined_loading, decreasing = TRUE)
+)
+
+# Create reduced PCA-loading subsets and corresponding tumor matrices
+top10_tumor_pca <- ranked_pca_cpgs[1:10]
+top50_tumor_pca <- ranked_pca_cpgs[1:50]
+top100_tumor_pca <- ranked_pca_cpgs[1:100]
+top250_tumor_pca <- ranked_pca_cpgs[1:250]
+top500_tumor_pca <- ranked_pca_cpgs[1:500]
+top1000_tumor_pca <- ranked_pca_cpgs[1:1000]
+top2000_tumor_pca <- ranked_pca_cpgs[1:2000]
+top3000_tumor_pca <- ranked_pca_cpgs[1:3000]
+top4000_tumor_pca <- ranked_pca_cpgs[1:4000]
+top5000_tumor_pca <- ranked_pca_cpgs[1:5000]
+top7500_tumor_pca <- ranked_pca_cpgs[1:7500]
+top10000_tumor_pca <- ranked_pca_cpgs[1:10000]
+top12500_tumor_pca <- ranked_pca_cpgs[1:12500]
+top15000_tumor_pca <- ranked_pca_cpgs[1:15000]
+top17500_tumor_pca <- ranked_pca_cpgs[1:17500]
+top20000_tumor_pca <- ranked_pca_cpgs[1:20000]
+
+top10_tumor_pca_matrix <- tumor_diffmeth_matrix[top10_tumor_pca, ]
+top50_tumor_pca_matrix <- tumor_diffmeth_matrix[top50_tumor_pca, ]
+top100_tumor_pca_matrix <- tumor_diffmeth_matrix[top100_tumor_pca, ]
+top250_tumor_pca_matrix <- tumor_diffmeth_matrix[top250_tumor_pca, ]
+top500_tumor_pca_matrix <- tumor_diffmeth_matrix[top500_tumor_pca, ]
+top1000_tumor_pca_matrix <- tumor_diffmeth_matrix[top1000_tumor_pca, ]
+top2000_tumor_pca_matrix <- tumor_diffmeth_matrix[top2000_tumor_pca, ]
+top3000_tumor_pca_matrix <- tumor_diffmeth_matrix[top3000_tumor_pca, ]
+top4000_tumor_pca_matrix <- tumor_diffmeth_matrix[top4000_tumor_pca, ]
+top5000_tumor_pca_matrix <- tumor_diffmeth_matrix[top5000_tumor_pca, ]
+top7500_tumor_pca_matrix <- tumor_diffmeth_matrix[top7500_tumor_pca, ]
+top10000_tumor_pca_matrix <- tumor_diffmeth_matrix[top10000_tumor_pca, ]
+top12500_tumor_pca_matrix <- tumor_diffmeth_matrix[top12500_tumor_pca, ]
+top15000_tumor_pca_matrix <- tumor_diffmeth_matrix[top15000_tumor_pca, ]
+top17500_tumor_pca_matrix <- tumor_diffmeth_matrix[top17500_tumor_pca, ]
+top20000_tumor_pca_matrix <- tumor_diffmeth_matrix[top20000_tumor_pca, ]
+
+# Apply hierarchical clustering to each PCA-loading subset
+cluster_top10_pca <- distance_anlysis(
+  top10_tumor_pca_matrix,
+  "Top 10 PCA"
+)
+cluster_top50_pca <- distance_anlysis(
+  top50_tumor_pca_matrix,
+  "Top 50 PCA"
+)
+cluster_top100_pca <- distance_anlysis(
+  top100_tumor_pca_matrix,
+  "Top 100 PCA"
+)
+cluster_top250_pca <- distance_anlysis(
+  top250_tumor_pca_matrix,
+  "Top 250 PCA"
+)
+cluster_top500_pca <- distance_anlysis(
+  top500_tumor_pca_matrix,
+  "Top 500 PCA"
+)
+cluster_top1000_pca <- distance_anlysis(
+  top1000_tumor_pca_matrix,
+  "Top 1000 PCA"
+)
+cluster_top2000_pca <- distance_anlysis(
+  top2000_tumor_pca_matrix,
+  "Top 2000 PCA"
+)
+cluster_top3000_pca <- distance_anlysis(
+  top3000_tumor_pca_matrix,
+  "Top 3000 PCA"
+)
+cluster_top4000_pca <- distance_anlysis(
+  top4000_tumor_pca_matrix,
+  "Top 4000 PCA"
+)
+cluster_top5000_pca <- distance_anlysis(
+  top5000_tumor_pca_matrix,
+  "Top 5000 PCA"
+)
+cluster_top7500_pca <- distance_anlysis(
+  top7500_tumor_pca_matrix,
+  "Top 7500 PCA"
+)
+cluster_top10000_pca <- distance_anlysis(
+  top10000_tumor_pca_matrix,
+  "Top 10000 PCA"
+)
+cluster_top12500_pca <- distance_anlysis(
+  top12500_tumor_pca_matrix,
+  "Top 12500 PCA"
+)
+cluster_top15000_pca <- distance_anlysis(
+  top15000_tumor_pca_matrix,
+  "Top 15000 PCA"
+)
+cluster_top17500_pca <- distance_anlysis(
+  top17500_tumor_pca_matrix,
+  "Top 17500 PCA"
+)
+cluster_top20000_pca <- distance_anlysis(
+  top20000_tumor_pca_matrix,
+  "Top 20000 PCA"
+)
+
+# Visualize the cluster structure of selected PCA-loading subsets
+plot_clustered_pca(
+  top10_tumor_pca_matrix,
+  cluster_top10_pca,
+  "Top 10 PCA CpGs"
+)
+plot_clustered_pca(
+  top50_tumor_pca_matrix,
+  cluster_top50_pca,
+  "Top 50 PCA CpGs"
+)
+plot_clustered_pca(
+  top100_tumor_pca_matrix,
+  cluster_top100_pca,
+  "Top 100 PCA CpGs"
+)
+plot_clustered_pca(
+  top250_tumor_pca_matrix,
+  cluster_top250_pca,
+  "Top 250 PCA CpGs"
+)
+plot_clustered_pca(
+  top500_tumor_pca_matrix,
+  cluster_top500_pca,
+  "Top 500 PCA CpGs"
+)
+plot_clustered_pca(
+  top1000_tumor_pca_matrix,
+  cluster_top1000_pca,
+  "Top 1000 PCA CpGs"
+)
+plot_clustered_pca(
+  top2000_tumor_pca_matrix,
+  cluster_top2000_pca,
+  "Top 2000 PCA CpGs"
+)
+plot_clustered_pca(
+  top3000_tumor_pca_matrix,
+  cluster_top3000_pca,
+  "Top 3000 PCA CpGs"
+)
+plot_clustered_pca(
+  top4000_tumor_pca_matrix,
+  cluster_top4000_pca,
+  "Top 4000 PCA CpGs"
+)
+plot_clustered_pca(
+  top5000_tumor_pca_matrix,
+  cluster_top5000_pca,
+  "Top 5000 PCA CpGs"
+)
+plot_clustered_pca(
+  top7500_tumor_pca_matrix,
+  cluster_top7500_pca,
+  "Top 7500 PCA CpGs"
+)
+plot_clustered_pca(
+  top10000_tumor_pca_matrix,
+  cluster_top10000_pca,
+  "Top 10000 PCA CpGs"
+)
+plot_clustered_pca(
+  top12500_tumor_pca_matrix,
+  cluster_top12500_pca,
+  "Top 12500 PCA CpGs"
+)
+plot_clustered_pca(
+  top15000_tumor_pca_matrix,
+  cluster_top15000_pca,
+  "Top 15000 PCA CpGs"
+)
+plot_clustered_pca(
+  top17500_tumor_pca_matrix,
+  cluster_top17500_pca,
+  "Top 17500 PCA CpGs"
+)
+plot_clustered_pca(
+  top20000_tumor_pca_matrix,
+  cluster_top20000_pca,
+  "Top 20000 PCA CpGs"
+)
+```
+
+```{r}
+# Compare each PCA-loading subset with the reference distance matrix
+cor_top10_pca <- distance_correlation(top10_tumor_pca_matrix, reference_dist)
+cor_top50_pca <- distance_correlation(top50_tumor_pca_matrix, reference_dist)
+cor_top100_pca <- distance_correlation(top100_tumor_pca_matrix, reference_dist)
+cor_top250_pca <- distance_correlation(top250_tumor_pca_matrix, reference_dist)
+cor_top500_pca <- distance_correlation(top500_tumor_pca_matrix, reference_dist)
+cor_top1000_pca <- distance_correlation(top1000_tumor_pca_matrix, reference_dist)
+cor_top2000_pca <- distance_correlation(top2000_tumor_pca_matrix, reference_dist)
+cor_top3000_pca <- distance_correlation(top3000_tumor_pca_matrix, reference_dist)
+cor_top4000_pca <- distance_correlation(top4000_tumor_pca_matrix, reference_dist)
+cor_top5000_pca <- distance_correlation(top5000_tumor_pca_matrix, reference_dist)
+cor_top7500_pca <- distance_correlation(top7500_tumor_pca_matrix, reference_dist)
+cor_top10000_pca <- distance_correlation(top10000_tumor_pca_matrix, reference_dist)
+cor_top12500_pca <- distance_correlation(top12500_tumor_pca_matrix, reference_dist)
+cor_top15000_pca <- distance_correlation(top15000_tumor_pca_matrix, reference_dist)
+cor_top17500_pca <- distance_correlation(top17500_tumor_pca_matrix, reference_dist)
+cor_top20000_pca <- distance_correlation(top20000_tumor_pca_matrix, reference_dist)
+
+correlations_pca <- data.frame(
+  CpGs = c(
+    10,50,100,250,500,1000,
+    2000,3000,4000,5000,
+    7500,10000,12500,15000,
+    17500,20000
+  ),
+  Correlation = c(
+    cor_top10_pca,
+    cor_top50_pca,
+    cor_top100_pca,
+    cor_top250_pca,
+    cor_top500_pca,
+    cor_top1000_pca,
+    cor_top2000_pca,
+    cor_top3000_pca,
+    cor_top4000_pca,
+    cor_top5000_pca,
+    cor_top7500_pca,
+    cor_top10000_pca,
+    cor_top12500_pca,
+    cor_top15000_pca,
+    cor_top17500_pca,
+    cor_top20000_pca
+  )
+)
+```
+
+```{r}
+# Compare the DMP-based and PCA-loading ranking strategies
+comparison <- data.frame(
+  CpGs = correlations$CpGs,
+  DMP = correlations$Correlation,
+  PCA = correlations_pca$Correlation
+)
+
+library(tidyr)
+
+comparison_long <- pivot_longer(
+  comparison,
+  cols = c(DMP, PCA),
+  names_to = "Method",
+  values_to = "Correlation"
+)
+
+ggplot(
+  comparison_long,
+  aes(
+    x = CpGs,
+    y = Correlation,
+    color = Method
+  )
+) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 3) +
+  geom_hline(
+    yintercept = 0.90,
+    color = "white",
+    linetype = "dashed",
+    linewidth = 1.1
+  ) +
+  annotate(
+    "text",
+    x = 15000,
+    y = 0.92,
+    label = "Threshold = 0.90",
+    color = "white",
+    hjust = 0,
+    size = annotation_size
+  ) +
+  scale_color_manual(
+    values = c(
+      "DMP" = "#00bfc4",
+      "PCA" = "#e82b00"
+    ),
+    labels = c(
+      "Top DMPs",
+      "Top PCA Loading CpGs"
+    )
+  ) +
+  labs(
+    title = "Comparison of CpG Ranking Strategies",
+    x = "Number of Selected CpGs",
+    y = "Pearson Correlation to Reference",
+    color = ""
+  ) +
+  theme_minimal(base_size = 14) +
+  dark_theme +
+  poster_theme +
+  theme(
+    legend.position = "bottom",
+    legend.direction = "horizontal",
+    legend.background = element_rect(
+      fill = "transparent",
+      color = NA
+    )
+  )
+```
+
+```{r}
+#ggsave(
+#  "comparison_ranking_strategies.png",
+#  width = 25,
+#  height = 15,
+#  units = "cm",
+#  dpi = 600
+#)
+
+#ggsave(
+#  filename = "comparison_ranking_strategies.svg",
+#  width = 25,
+#  height = 15,
+#  units = "cm"
+#)
+```
+
+```{r}
+# Identify the smallest tested PCA subset reaching r >= 0.90
+min_cpgs_90_pca <- correlations_pca$CpGs[
+  which(correlations_pca$Correlation >= threshold)[1]]
+min_cpgs_90_pca
+```
+
+```{r}
+cluster_tumor_diffmeth <- distance_anlysis(tumor_diffmeth_matrix, "Reference")
+
+# Compare cluster assignments obtained from the full set of
+# significantly differentially methylated CpGs (reference)
+# with the reduced Top-7500 DMP subset
+table(cluster_tumor_diffmeth, cluster_top7500)
+
+# with the Top-4000 PCA-loading CpG subset
+table(cluster_tumor_diffmeth, cluster_top4000_pca)
+```
+
+```{r}
+# Visualize cluster preservation for the selected DMP and PCA subsets
+cluster_df <- data.frame(
+  Method = c("Top DMPs\n(7,500 CpGs)",
+             "Top PCA Loadings\n(4,000 CpGs)"),
+  Preserved = c(27, 27),
+  Changed = c(3, 3)
+)
+
+library(tidyr)
+
+cluster_long <- pivot_longer(
+  cluster_df,
+  cols = c(Preserved, Changed),
+  names_to = "Status",
+  values_to = "Count"
+)
+
+ggplot(
+  cluster_long,
+  aes(
+    y = Method,
+    x = Count,
+    fill = Status
+  )
+) +
+  geom_bar(
+    stat = "identity",
+    position = "stack",
+    width = 0.25
+  ) +
+
+  geom_text(
+    data = subset(cluster_long, Status == "Preserved"),
+    aes(label = "90% (27/30)"),
+    x = 13.5,
+    color = "white",
+    size = 8,
+    fontface = "bold"
+  ) +
+
+  geom_text(
+    data = subset(cluster_long, Status == "Changed"),
+    aes(label = "10%"),
+    x = 28.5,
+    color = "white",
+    size = 6,
+    fontface = "bold"
+  ) +
+
+  scale_fill_manual(
+    values = c(
+      "Preserved" = "#00bfc4",
+      "Changed" = "#e82b00"
+    )
+  ) +
+
+  scale_x_continuous(
+    limits = c(0, 30),
+    breaks = seq(0, 30, 5),
+    expand = c(0, 0)
+  ) +
+
+  labs(
+    title = "Tumor Cluster Preservation",
+    subtitle = "Comparison with the full DMP reference",
+    x = "Tumor samples",
+    y = NULL,
+    fill = NULL
+  ) +
+  scale_x_continuous(
+  limits = c(0, 31),
+  breaks = seq(0, 30, 5)
+  ) +
+
+  theme_minimal(base_size = 14) +
+  dark_theme +
+  poster_theme +
+  theme(
+    legend.position = "bottom",
+    legend.direction = "horizontal",
+    legend.background = element_blank(),
+    legend.key = element_blank()
+  )
+```
+
+```{r}
+#ggsave(
+#  filename = "cluster_preservation.svg",
+#  width = 25,
+#  height = 15,
+#  units = "cm"
+#)
+
+#ggsave(
+#  filename = "cluster_preservation.png",
+#  width = 25,
+#  height = 15,
+#  units = "cm",
+#  dpi = 600
+#)
+```
+----------------------------------------------------------------------------------------------------------------
+
+## Pairwise CpG Association Analysis
+**Author:** *Mustafa*
+
+Analyze all pairwise relationships among the top 10 DMPs in tumor samples using linear regression. P-values are adjusted using the Benjamini–Hochberg method, and selected strong, negative, and weak relationships are visualized.
+
+```{r}
+# Create all 45 pairwise combinations of the top 10 DMPs
+top10_cpg_pairs <- combn(rownames(top10_tumor_matrix), 2)
+
+# Run linear models for all CpG pairs
+lm_pairwise_results <- apply(top10_cpg_pairs, 2, function(pair) {
+  
+  x <- top10_tumor_matrix[pair[1], ]
+  y <- top10_tumor_matrix[pair[2], ]
+  
+  pairwise_model <- lm(y ~ x)
+  pairwise_model_summary <- summary(pairwise_model)
+  
+  data.frame(
+    CpG_1 = pair[1],
+    CpG_2 = pair[2],
+    slope = coef(pairwise_model)[2],
+    intercept = coef(pairwise_model)[1],
+    r_squared = pairwise_model_summary$r.squared,
+    adjusted_r_squared = pairwise_model_summary$adj.r.squared,
+    p_value = coef(pairwise_model_summary)[2, 4]
+  )
+})
+
+# Combine each result in one Data Frame 
+lm_pairwise_results <- do.call(rbind, lm_pairwise_results)
+
+# Sort by strongest statistical evidence (p-value)
+lm_pairwise_results_p <- lm_pairwise_results[order(lm_pairwise_results$p_value),]
+
+# Sort by strongest relationship
+lm_pairwise_results_r2 <- lm_pairwise_results[order(lm_pairwise_results$r_squared, decreasing = TRUE),]
+
+# Multiple testing correction 
+lm_pairwise_results$adjusted_p_value <- p.adjust(lm_pairwise_results$p_value, method = "BH")
+lm_pairwise_results_adj_p_value <- lm_pairwise_results[order(lm_pairwise_results$adjusted_p_value),]
+
+# Is the order of the 45 combinations the same in both Date Frames?
+identical(lm_pairwise_results_p[,c("CpG_1","CpG_2")],
+          lm_pairwise_results_r2[,c("CpG_1","CpG_2")])
+
+identical(lm_pairwise_results_p[,c("CpG_1","CpG_2")],
+          lm_pairwise_results_adj_p_value[,c("CpG_1","CpG_2")])
+
+head(lm_pairwise_results_p)
+head(lm_pairwise_results_adj_p_value)
+
+summary(lm_pairwise_results_adj_p_value)
+```
+
+```{r}
+# Select CpG pairs representing different relationship patterns
+highest_adj_r2_pair <- lm_pairwise_results[which.max(lm_pairwise_results$r_squared),]
+
+second_highest_adj_r2_pair <- lm_pairwise_results[
+  order(lm_pairwise_results$r_squared, decreasing = TRUE)[2],]
+
+lowest_adj_p_pair <- lm_pairwise_results[which.min(lm_pairwise_results$adjusted_p_value),]
+
+highest_slope_pair <- lm_pairwise_results[which.max(lm_pairwise_results$slope),]
+
+lowest_slope_pair <- lm_pairwise_results[which.min(lm_pairwise_results$slope),]
+
+weak_pair <- lm_pairwise_results[ which.min(lm_pairwise_results$r_squared),]
+
+# Combine
+selected_pairs <- rbind(
+  Highest_Adjusted_R2 = highest_adj_r2_pair,
+  Second_Highest_Adjusted_R2 = second_highest_adj_r2_pair,
+  Lowest_Adjusted_P = lowest_adj_p_pair,
+  Highest_Slope = highest_slope_pair,
+  Lowest_Slope = lowest_slope_pair,
+  Weak_Reference = weak_pair)
+
+unique(selected_pairs[,c("CpG_1", "CpG_2")])
+
+plot_pairwise_lm <- function(cpg1, cpg2, matrix, title){
+
+  plot_df <- data.frame(
+    CpG1 = as.numeric(matrix[cpg1, ]),
+    CpG2 = as.numeric(matrix[cpg2, ])
+  )
+
+  ggplot(plot_df, aes(x = CpG1, y = CpG2)) +
+    geom_point(size = 2, color = "#00bfc4") +
+    geom_smooth(method = "lm", se = TRUE, color = "#e82b00") +
+    labs(
+      title = title,
+      x = cpg1,
+      y = cpg2
+    ) +
+    theme_minimal(base_size = 14) +
+    dark_theme
+}
+
+# Plot a selected CpG pair with its linear regression line
+plot_pairwise_lm(
+  highest_adj_r2_pair$CpG_1,
+  highest_adj_r2_pair$CpG_2,
+  top10_tumor_matrix,
+  "Strongest Positive Linear Relationship")
+
+plot_pairwise_lm(
+  second_highest_adj_r2_pair$CpG_1,
+  second_highest_adj_r2_pair$CpG_2,
+  top10_tumor_matrix,
+  "Second Strongest Positive Linear Relationship")
+
+plot_pairwise_lm(
+  lowest_slope_pair$CpG_1,
+  lowest_slope_pair$CpG_2,
+  top10_tumor_matrix,
+  "Strongest Negative Linear Relationship")
+
+plot_pairwise_lm(
+  weak_pair$CpG_1,
+  weak_pair$CpG_2,
+  top10_tumor_matrix,
+  "Weak Linear Relationship")
+```
+
+Biological interpretation of the folowing CpGs:
+-> Highest_R2	        cg01588438	cg09383816
+-> Second_Highest_R2	cg17872757	cg04455164		
+-> Lowest_Slope	      cg22932808	cg02030008		
+-> Weak_Reference	    cg15536663	cg14015706
+
+ChAMP probe.features is a HumanMethylation450 probe annotation containing information about the genomic context of each CpG site. For our biological interpretation, we focus on the following variables:
+
+- gene: Gene associated with the CpG site.
+- CHR: Chromosome on which the CpG is located.
+- MAPINFO: Genomic position of the CpG site.
+- feature: Genomic region relative to the associated gene (TSS200, TSS1500, 5’UTR, 1stExon, Body, 3’UTR, IGR).
+- cgi: CpG island context (Island, Shore, Shelf, Open Sea).
+
+**Acknowledgement:** *The biological characterization of the selected CpGs, including the ChAMP-based annotation and the extensive literature review on their relevance in colorectal cancer, was performed by Jan.*
+
+```{r}
+data(probe.features)
+
+# Highest_R2
+probe.features[c("cg01588438","cg09383816"),]
+# Second_highest_R2
+probe.features[c("cg17872757","cg04455164"),]
+# Lowest_Slope
+probe.features[c("cg22932808","cg02030008"),]
+# Weak_Reference
+probe.features[c("cg15536663","cg14015706"),]
+```
+----------------------------------------------------------------------------------------------------------------
+
+## Age × Group Interaction Analysis
+**Author:** *Mustafa*
+
+Prepare the sample information and identify CpGs with age-dependent methylation differences between tumor and normal samples using a linear regression model with an Age × Group interaction term.
+
+```{r}
+# Prepare the sample information for the interaction analysis
+# Pick only relevant variables
+samples_relevant <- samples[, c(
+  "TCGA ID",
+  "Type",
+  "Days to birth"
+)]
+
+# Rename
+colnames(samples_relevant) <- c(
+  "TCGA_ID",
+  "Group",
+  "Days_to_birth"
+)
+
+# Calculate Age
+samples_relevant$Age <- abs(as.numeric(samples_relevant$Days_to_birth)) / 365.25
+
+# Simplify group lables
+samples_relevant$Group <- factor(
+  samples_relevant$Group,
+  levels = c("Solid Tissue Normal", "Primary solid Tumor"),
+  labels = c("Normal", "Tumor")
+)
+
+# Remove cloumn
+samples_relevant$Days_to_birth <- NULL
+
+identical(
+  samples_relevant$TCGA_ID,
+  colnames(diffmeth_beta_matrix)
+)
+```
+
+```{r}
+age_group_interaction_cpgs <- top7500_cpgs
+
+age_group_interaction_results <- data.frame(
+  CpG = age_group_interaction_cpgs,
+  Age_Estimate = NA,
+  Age_pvalue = NA,
+  Group_Estimate = NA,
+  Group_pvalue = NA,
+  Interaction_Estimate = NA,
+  Interaction_tvalue = NA,
+  Interaction_pvalue = NA,
+  stringsAsFactors = FALSE
+)
+
+# Fit an Age × Group interaction model for the Top 7500 DMPs
+for (i in seq_along(age_group_interaction_cpgs)) {
+
+  cpg <- age_group_interaction_cpgs[i]
+
+  model_df <- data.frame(
+    Beta = as.numeric(diffmeth_beta_matrix[cpg, ]),
+    Age = samples_relevant$Age,
+    Group = samples_relevant$Group
+  )
+
+  age_group_interaction_model <- lm(
+    Beta ~ Age * Group,
+    data = model_df
+  )
+
+  coef_table <- summary(age_group_interaction_model)$coefficients
+
+  age_group_interaction_results$Age_Estimate[i] <-
+    coef_table["Age", "Estimate"]
+
+  age_group_interaction_results$Age_pvalue[i] <-
+    coef_table["Age", "Pr(>|t|)"]
+
+  age_group_interaction_results$Group_Estimate[i] <-
+    coef_table["GroupTumor", "Estimate"]
+
+  age_group_interaction_results$Group_pvalue[i] <-
+    coef_table["GroupTumor", "Pr(>|t|)"]
+
+  age_group_interaction_results$Interaction_Estimate[i] <-
+    coef_table["Age:GroupTumor", "Estimate"]
+
+  age_group_interaction_results$Interaction_tvalue[i] <-
+    coef_table["Age:GroupTumor", "t value"]
+
+  age_group_interaction_results$Interaction_pvalue[i] <-
+    coef_table["Age:GroupTumor", "Pr(>|t|)"]
+}
+
+# Benjamini-Hochberg correction
+age_group_interaction_results$Interaction_FDR <- p.adjust(
+  age_group_interaction_results$Interaction_pvalue,
+  method = "BH"
+)
+
+# Sort by FDR
+age_group_interaction_results <- age_group_interaction_results[
+  order(age_group_interaction_results$Interaction_FDR),
+]
+
+head(age_group_interaction_results, 20)
+```
+
+Summarize the number of significant Age × Group interactions:
+
+```{r}
+# Test if we have 7500 in the result df
+nrow(age_group_interaction_results)
+# How many are significant?
+sum(age_group_interaction_results$Interaction_FDR < 0.05)
+# How many FDR < 0.10?
+sum(age_group_interaction_results$Interaction_FDR < 0.10)
+```
+
+Visualize the strongest Age × Group interaction effects
+
+```{r}
+# Select the 7 most significant interaction CpGs
+top7_interaction_cpgs <- age_group_interaction_results$CpG[1:7]
+
+# Plot the methylation level as a function of age for each grou
+plot_age_group_interaction <- function(cpg){
+
+  plot_df <- data.frame(
+    Beta = as.numeric(diffmeth_beta_matrix[cpg, ]),
+    Age = samples_relevant$Age,
+    Group = samples_relevant$Group
+  )
+
+  fdr_value <- age_group_interaction_results$Interaction_FDR[
+    age_group_interaction_results$CpG == cpg
+  ]
+
+  ggplot(
+    plot_df,
+    aes(x = Age, y = Beta, color = Group)
+  ) +
+    geom_point(size = 3.2, alpha = 0.9) +
+    geom_smooth(
+      method = "lm",
+      formula = y ~ x,
+      se = FALSE,
+      linewidth = 1.3
+    ) +
+    scale_color_manual(
+      values = c(
+        "Normal" = "#e82b00",
+        "Tumor" = "#00bfc4"
+      )
+    ) +
+    labs(
+      title = cpg,
+      subtitle = paste0("Age × Group Interaction FDR = ", signif(fdr_value, 3)),
+      x = "Patient age (years)",
+      y = "DNA methylation level (β-value)",
+      color = NULL
+    ) +
+    theme_minimal(base_size = 14) +
+    dark_theme +
+    poster_theme +
+    theme(
+      legend.position = "bottom",
+      legend.direction = "horizontal",
+      legend.background = element_blank(),
+      legend.key = element_blank()
+    )
+}
+
+# Create plots for the top 7 CpGs
+plot_age_group_interaction(top7_interaction_cpgs[1])
+plot_age_group_interaction(top7_interaction_cpgs[2])
+plot_age_group_interaction(top7_interaction_cpgs[3])
+plot_age_group_interaction(top7_interaction_cpgs[4])
+plot_age_group_interaction(top7_interaction_cpgs[5])
+plot_age_group_interaction(top7_interaction_cpgs[6])
+plot_age_group_interaction(top7_interaction_cpgs[7])
+```
+
+```{r}
+# Save the two strongest interaction plots
+age_plot_1 <- plot_age_group_interaction(top7_interaction_cpgs[1])
+age_plot_2 <- plot_age_group_interaction(top7_interaction_cpgs[2])
+
+#ggsave(
+#  "age_group_interaction_top1.svg",
+#  plot = age_plot_1,
+#  width = 18,
+#  height = 14,
+#  units = "cm"
+#)
+
+#ggsave(
+#  "age_group_interaction_top1.png",
+#  plot = age_plot_1,
+#  width = 18,
+#  height = 14,
+#  units = "cm",
+#  dpi = 600
+#)
+
+#ggsave(
+#  "age_group_interaction_top2.svg",
+#  plot = age_plot_2,
+#  width = 18,
+#  height = 14,
+#  units = "cm"
+#)
+
+#ggsave(
+#  "age_group_interaction_top2.png",
+#  plot = age_plot_2,
+#  width = 18,
+#  height = 14,
+#  units = "cm",
+#  dpi = 600
+#)
+```
+
+### Biological Annotation of Age-Associated CpGs
+Retrieve the genomic annotation of the most significant Age × Group interaction CpGs.
+
+**Acknowledgement:** *The biological characterization of the selected CpGs, including the ChAMP-based annotation and the extensive literature review on their relevance in colorectal cancer, was performed by Jan.*
+
+```{r}
+# Top 7 CpGs
+top7_interaction_cpgs <- age_group_interaction_results$CpG[1:7]
+
+# Annotate the seven most significant interaction CpGs
+probe.features[top7_interaction_cpgs, ]
+```
+-----------------------------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------------------------------------
+
+Sample Sheet usage:
+```{r}
+# Pick only relevant variables
+samples_relevant <- samples[, c(
+  "TCGA.ID",
+  "Type",
+  "Days.to.birth"
+)]
+
+# Rename
+colnames(samples_relevant) <- c(
+  "TCGA_ID",
+  "Group",
+  "Days_to_birth"
+)
+
+# Calculate Age
+samples_relevant$Age <- abs(as.numeric(samples_relevant$Days_to_birth)) / 365.25
+
+# Simplify group lables
+samples_relevant$Group <- factor(
+  samples_relevant$Group,
+  levels = c("Solid Tissue Normal", "Primary solid Tumor"),
+  labels = c("Normal", "Tumor")
+)
+
+# Remove cloumn
+samples_relevant$Days_to_birth <- NULL
+
+identical(
+  samples_relevant$TCGA_ID,
+  colnames(diffmeth_beta_matrix)
+)
+
+relevant_patient_ids <- colnames(diffmeth_beta_matrix)
+matched_ages <- samples_relevant$Age
+matched_groups <- samples_relevant$Group
+
+```
+-------------------------------------------------------------------------------------------------------------
+## Linear regression analysis for top differentially methylated CpGs:
+**Author: Sofia**
+
+Top-50
+
+```{r}
+slopes_normal_top50  <- numeric(length(top50_cpgs))
+slopes_tumor_top50   <- numeric(length(top50_cpgs))
+p_values_age_top50   <- numeric(length(top50_cpgs))
+p_values_group_top50 <- numeric(length(top50_cpgs)) 
+p_values_inter_top50 <- numeric(length(top50_cpgs)) 
+
+names(slopes_normal_top50)  <- top50_cpgs
+names(slopes_tumor_top50)   <- top50_cpgs
+names(p_values_age_top50)   <- top50_cpgs
+names(p_values_group_top50) <- top50_cpgs
+names(p_values_inter_top50) <- top50_cpgs
+
+for (cpg in top50_cpgs) {
+  regression_df <- data.frame(
+    patient_id = relevant_patient_ids,
+    Age = matched_ages,
+    Group = as.factor(matched_groups),
+    stringsAsFactors = FALSE
+  )
+  regression_df[[cpg]] <- as.numeric(diffmeth_beta_matrix[cpg, relevant_patient_ids])
+
+  formula_text <- paste0("`", cpg, "` ~ Age * Group")
+  pure_formula <- as.formula(formula_text)
+  
+  current_model <- lm(pure_formula, data = regression_df)
+  model_summary <- summary(current_model)
+  coef_table <- model_summary$coefficients
+  coef_names <- rownames(coef_table)
+  
+  group_row <- coef_names[grep("^Group", coef_names)]
+  inter_row <- coef_names[grep("Age:Group", coef_names)]
+  
+  slopes_normal_top50[cpg] <- coef_table["Age", "Estimate"]
+  
+  if (length(inter_row) > 0 && length(group_row) > 0) {
+    slopes_tumor_top50[cpg]   <- slopes_normal_top50[cpg] + coef_table[inter_row, "Estimate"]
+    p_values_age_top50[cpg]   <- coef_table["Age", "Pr(>|t|)"]
+    p_values_group_top50[cpg] <- coef_table[group_row, "Pr(>|t|)"]
+    p_values_inter_top50[cpg] <- coef_table[inter_row, "Pr(>|t|)"]
+  } else {
+    slopes_tumor_top50[cpg]   <- NA
+    p_values_age_top50[cpg]   <- NA
+    p_values_group_top50[cpg] <- NA
+    p_values_inter_top50[cpg]   <- NA
+  }
+}
+
+adj_p_values_inter_top50 <- p.adjust(p_values_inter_top50, method = "BH")
+
+regression_results_top50 <- data.frame(
+  Cpg_ids             = top50_cpgs,
+  Slope_Normal        = slopes_normal_top50,
+  Slope_Tumor         = slopes_tumor_top50,
+  P_Value_Age         = p_values_age_top50,
+  P_Value_Group_Diff  = p_values_group_top50, 
+  P_Value_Interaction = p_values_inter_top50,   
+  Adj_P_Value_Inter   = adj_p_values_inter_top50,
+  stringsAsFactors    = FALSE
+)
+
+regression_results_top50 <- regression_results_top50[order(regression_results_top50$Adj_P_Value_Inter), ]
+
+head(regression_results_top50, 15)
+
+```
+
+Top-250:
+```{r}
+slopes_normal_top250  <- numeric(length(top250_cpgs))
+slopes_tumor_top250   <- numeric(length(top250_cpgs))
+p_values_age_top250   <- numeric(length(top250_cpgs))
+p_values_group_top250 <- numeric(length(top250_cpgs)) 
+p_values_inter_top250 <- numeric(length(top250_cpgs)) 
+
+names(slopes_normal_top250)  <- top250_cpgs
+names(slopes_tumor_top250)   <- top250_cpgs
+names(p_values_age_top250)   <- top250_cpgs
+names(p_values_group_top250) <- top250_cpgs
+names(p_values_inter_top250) <- top250_cpgs
+
+for (cpg in top250_cpgs) {
+  regression_df <- data.frame(
+    patient_id = relevant_patient_ids,
+    Age = matched_ages,
+    Group = as.factor(matched_groups),
+    stringsAsFactors = FALSE
+  )
+  regression_df[[cpg]] <- as.numeric(diffmeth_beta_matrix[cpg, relevant_patient_ids])
+
+  formula_text <- paste0("`", cpg, "` ~ Age * Group")
+  pure_formula <- as.formula(formula_text)
+  
+  current_model <- lm(pure_formula, data = regression_df)
+  model_summary <- summary(current_model)
+  coef_table <- model_summary$coefficients
+  coef_names <- rownames(coef_table)
+  
+  group_row <- coef_names[grep("^Group", coef_names)]
+  inter_row <- coef_names[grep("Age:Group", coef_names)]
+  
+  slopes_normal_top250[cpg] <- coef_table["Age", "Estimate"]
+  
+  if (length(inter_row) > 0 && length(group_row) > 0) {
+    slopes_tumor_top250[cpg]   <- slopes_normal_top250[cpg] + coef_table[inter_row, "Estimate"]
+    p_values_age_top250[cpg]   <- coef_table["Age", "Pr(>|t|)"]
+    p_values_group_top250[cpg] <- coef_table[group_row, "Pr(>|t|)"]
+    p_values_inter_top250[cpg] <- coef_table[inter_row, "Pr(>|t|)"]
+  } else {
+    slopes_tumor_top250[cpg]   <- NA
+    p_values_age_top250[cpg]   <- NA
+    p_values_group_top250[cpg] <- NA
+    p_values_inter_top250[cpg]   <- NA
+  }
+}
+
+adj_p_values_inter_top250 <- p.adjust(p_values_inter_top250, method = "BH")
+
+regression_results_top250 <- data.frame(
+  Cpg_ids             = top250_cpgs,
+  Slope_Normal        = slopes_normal_top250,
+  Slope_Tumor         = slopes_tumor_top250,
+  P_Value_Age         = p_values_age_top250,
+  P_Value_Group_Diff  = p_values_group_top250, 
+  P_Value_Interaction = p_values_inter_top250,   
+  Adj_P_Value_Inter   = adj_p_values_inter_top250,
+  stringsAsFactors    = FALSE
+)
+
+regression_results_top250 <- regression_results_top250[order(regression_results_top250$Adj_P_Value_Inter), ]
+head(regression_results_top250, 15)
+
+```
+
+Top-1000:
+```{r}
+
+slopes_normal_top1000  <- numeric(length(top1000_cpgs))
+slopes_tumor_top1000   <- numeric(length(top1000_cpgs))
+p_values_age_top1000   <- numeric(length(top1000_cpgs))
+p_values_group_top1000 <- numeric(length(top1000_cpgs)) 
+p_values_inter_top1000 <- numeric(length(top1000_cpgs)) 
+
+names(slopes_normal_top1000)  <- top1000_cpgs
+names(slopes_tumor_top1000)   <- top1000_cpgs
+names(p_values_age_top1000)   <- top1000_cpgs
+names(p_values_group_top1000) <- top1000_cpgs
+names(p_values_inter_top1000) <- top1000_cpgs
+
+for (cpg in top1000_cpgs) {
+  regression_df <- data.frame(
+    patient_id = relevant_patient_ids,
+    Age = matched_ages,
+    Group = as.factor(matched_groups),
+    stringsAsFactors = FALSE
+  )
+  regression_df[[cpg]] <- as.numeric(diffmeth_beta_matrix[cpg, relevant_patient_ids])
+
+  formula_text <- paste0("`", cpg, "` ~ Age * Group")
+  pure_formula <- as.formula(formula_text)
+  
+  current_model <- lm(pure_formula, data = regression_df)
+  model_summary <- summary(current_model)
+  coef_table <- model_summary$coefficients
+  coef_names <- rownames(coef_table)
+  
+  group_row <- coef_names[grep("^Group", coef_names)]
+  inter_row <- coef_names[grep("Age:Group", coef_names)]
+  
+  slopes_normal_top1000[cpg] <- coef_table["Age", "Estimate"]
+  
+  if (length(inter_row) > 0 && length(group_row) > 0) {
+    slopes_tumor_top1000[cpg]   <- slopes_normal_top1000[cpg] + coef_table[inter_row, "Estimate"]
+    p_values_age_top1000[cpg]   <- coef_table["Age", "Pr(>|t|)"]
+    p_values_group_top1000[cpg] <- coef_table[group_row, "Pr(>|t|)"]
+    p_values_inter_top1000[cpg] <- coef_table[inter_row, "Pr(>|t|)"]
+  } else {
+    slopes_tumor_top1000[cpg]   <- NA
+    p_values_age_top1000[cpg]   <- NA
+    p_values_group_top1000[cpg] <- NA
+    p_values_inter_top1000[cpg]   <- NA
+  }
+}
+
+adj_p_values_inter_top1000 <- p.adjust(p_values_inter_top1000, method = "BH")
+
+regression_results_top1000 <- data.frame(
+  Cpg_ids             = top1000_cpgs,
+  Slope_Normal        = slopes_normal_top1000,
+  Slope_Tumor         = slopes_tumor_top1000,
+  P_Value_Age         = p_values_age_top1000,
+  P_Value_Group_Diff  = p_values_group_top1000, 
+  P_Value_Interaction = p_values_inter_top1000,   
+  Adj_P_Value_Inter   = adj_p_values_inter_top1000,
+  stringsAsFactors    = FALSE
+)
+
+regression_results_top1000 <- regression_results_top1000[order(regression_results_top1000$Adj_P_Value_Inter), ]
+head(regression_results_top1000, 15)
+
+```
+
+Top-7500:
+```{r}
+
+library(ggplot2) 
+library(matrixStats)
+library(tidyr)
+
+relevant_patient_ids <- colnames(diffmeth_beta_matrix)
+matched_ages   <- samples_relevant$Age
+matched_groups <- samples_relevant$Group
+
+slopes_normal_top7500  <- numeric(length(top7500_cpgs))
+slopes_tumor_top7500   <- numeric(length(top7500_cpgs))
+p_values_age_top7500   <- numeric(length(top7500_cpgs))
+p_values_group_top7500 <- numeric(length(top7500_cpgs)) 
+p_values_inter_top7500 <- numeric(length(top7500_cpgs)) 
+
+names(slopes_normal_top7500)  <- top7500_cpgs
+names(slopes_tumor_top7500)   <- top7500_cpgs
+names(p_values_age_top7500)   <- top7500_cpgs
+names(p_values_group_top7500) <- top7500_cpgs
+names(p_values_inter_top7500) <- top7500_cpgs
+
+for (cpg in top7500_cpgs) {
+  regression_df <- data.frame(
+    patient_id = relevant_patient_ids,
+    Age = matched_ages,
+    Group = as.factor(matched_groups),
+    stringsAsFactors = FALSE
+  )
+  regression_df[[cpg]] <- as.numeric(diffmeth_beta_matrix[cpg, relevant_patient_ids])
+
+  formula_text <- paste0("`", cpg, "` ~ Age * Group")
+  pure_formula <- as.formula(formula_text)
+  
+  current_model <- lm(pure_formula, data = regression_df)
+  model_summary <- summary(current_model)
+  coef_table <- model_summary$coefficients
+  coef_names <- rownames(coef_table)
+  
+  group_row <- coef_names[grep("^Group", coef_names)]
+  inter_row <- coef_names[grep("Age:Group", coef_names)]
+  
+  slopes_normal_top7500[cpg] <- coef_table["Age", "Estimate"]
+  
+  if (length(inter_row) > 0 && length(group_row) > 0) {
+    slopes_tumor_top7500[cpg]   <- slopes_normal_top7500[cpg] + coef_table[inter_row, "Estimate"]
+    p_values_age_top7500[cpg]   <- coef_table["Age", "Pr(>|t|)"]
+    p_values_group_top7500[cpg] <- coef_table[group_row, "Pr(>|t|)"]
+    p_values_inter_top7500[cpg] <- coef_table[inter_row, "Pr(>|t|)"]
+  } else {
+    slopes_tumor_top7500[cpg]   <- NA
+    p_values_age_top7500[cpg]   <- NA
+    p_values_group_top7500[cpg] <- NA
+    p_values_inter_top7500[cpg]   <- NA
+  }
+}
+
+adj_p_values_inter_top7500 <- p.adjust(p_values_inter_top7500, method = "BH")
+
+regression_results_top7500 <- data.frame(
+  Cpg_ids             = top7500_cpgs,
+  Slope_Normal        = slopes_normal_top7500,
+  Slope_Tumor         = slopes_tumor_top7500,
+  P_Value_Age         = p_values_age_top7500,
+  P_Value_Group_Diff  = p_values_group_top7500, 
+  P_Value_Interaction = p_values_inter_top7500,   
+  Adj_P_Value_Inter   = adj_p_values_inter_top7500,
+  stringsAsFactors    = FALSE
+)
+
+regression_results_top7500 <- regression_results_top7500[order(regression_results_top7500$Adj_P_Value_Inter), ]
+head(regression_results_top7500, 15)
+
+```
+Which markers are relevant?
+```{r}
+true50_markers <- regression_results_top50$Cpg_ids[regression_results_top50$Adj_P_Value_Inter < 0.05]
+true250_markers <- regression_results_top250$Cpg_ids[regression_results_top250$Adj_P_Value_Inter < 0.05]
+true1000_markers <- regression_results_top1000$Cpg_ids[regression_results_top1000$Adj_P_Value_Inter < 0.05]
+true7500_markers <- regression_results_top7500$Cpg_ids[regression_results_top7500$Adj_P_Value_Inter < 0.05]
+
+print(true7500_markers)
+
+```
+Plots for top-7 from 7500:
+
+```{r}
+library(ggplot2)
+
+# list
+target_cpgs <- c(
+  "cg13375629", "cg07663789", "cg19436270", "cg07275552", "cg19707677",
+  "cg21367907", "cg02943305"
+)
+
+# dataframe preparation
+plot_df <- data.frame(
+  Age = samples_relevant$Age,
+  Group = as.factor(samples_relevant$Group),
+  stringsAsFactors = FALSE
+)
+
+plots_list <- list()
+
+for (i in 1:length(target_cpgs)) {
+  cpg <- target_cpgs[i]
+  
+  plot_df$Beta <- as.numeric(diffmeth_beta_matrix[cpg, colnames(diffmeth_beta_matrix)])
+  clean_plot_df <- na.omit(plot_df)
+  
+  # two trendlines (Normal vs Tumor)
+  p <- ggplot(clean_plot_df, aes(x = Age, y = Beta, color = Group, fill = Group)) +
+    geom_point(size = 2, alpha = 0.8) + # patients
+    
+    geom_smooth(method = "lm", se = TRUE, alpha = 0.15) +  # trendline
+    
+    scale_color_manual(values = c("Normal" = "#00bfc4", "Tumor" = "#e82b00")) +  # colors
+    scale_fill_manual(values = c("Normal" = "#00bfc4", "Tumor" = "#e82b00")) +
+    
+    theme_minimal(base_size = 12) + 
+    dark_theme +
+    theme(
+      legend.position = "right",
+      plot.title = element_text(face = "bold", size = 13)
+    ) +
+    labs(
+      title = paste("ß-value ~ Age linear regression model  for", cpg), 
+      x = "Patient Age (Years)", 
+      y = "DNA Methylation Level (ß-value)",
+      color = "Tissue Type",
+      fill = "Tissue Type"
+    )
+  plots_list[[paste0("p", i)]] <- p
+}
+
+p1  <- plots_list[["p1"]]
+p2  <- plots_list[["p2"]]
+p3  <- plots_list[["p3"]]
+p4  <- plots_list[["p4"]]
+p5  <- plots_list[["p5"]]
+p6  <- plots_list[["p6"]]
+p7  <- plots_list[["p7"]]
+
+p1
+p2
+p3
+p4
+p5
+p6
+p7
+
+```
+----------------------------------------------------------------------------------------------------------
+## Biological context for selected CpGs
+**Author: Sofia**
+
+Cluster * Age analysis for top-7500 (is there any dynamic difference between 2 clusters relatively to age?)
+
+```{r}
+# tumors
+tumor_idx <- which(samples_relevant$Group == "Tumor")
+tumor_patient_ids <- colnames(diffmeth_beta_matrix)[tumor_idx]
+matched_ages <- samples_relevant$Age[tumor_idx]
+raw_clusters <- as.character(cluster_top7500[tumor_idx])
+matched_clusters <- as.factor(raw_clusters)
+print(levels(matched_clusters))
+
+slopes_cluster1_top7500 <- numeric(length(top7500_cpgs))
+slopes_cluster2_top7500 <- numeric(length(top7500_cpgs))
+p_values_age_top7500    <- numeric(length(top7500_cpgs))
+p_values_clust_top7500  <- numeric(length(top7500_cpgs)) 
+p_values_inter_top7500  <- numeric(length(top7500_cpgs)) 
+
+names(slopes_cluster1_top7500) <- top7500_cpgs
+names(slopes_cluster2_top7500) <- top7500_cpgs
+names(p_values_age_top7500)    <- top7500_cpgs
+names(p_values_clust_top7500)  <- top7500_cpgs
+names(p_values_inter_top7500)  <- top7500_cpgs
+
+for (cpg in top7500_cpgs) {
+  regression_df <- data.frame(
+    patient_id = tumor_patient_ids,
+    Age = matched_ages,
+    Cluster = as.factor(cluster_top7500),
+    stringsAsFactors = FALSE
+  )
+  regression_df[[cpg]] <- as.numeric(diffmeth_beta_matrix[cpg, tumor_patient_ids])
+
+  formula_text <- paste0("`", cpg, "` ~ Age * Cluster")
+  pure_formula <- as.formula(formula_text)
+  
+  current_model <- lm(pure_formula, data = regression_df)
+  model_summary <- summary(current_model)
+  coef_table <- model_summary$coefficients
+  coef_names <- rownames(coef_table)
+  
+  cluster_row <- coef_names[grep("^Cluster", coef_names)]
+  inter_row   <- coef_names[grep("Age:Cluster", coef_names)]
+  
+  slopes_cluster1_top7500[cpg] <- coef_table["Age", "Estimate"]
+  
+  if (length(inter_row) > 0 && length(cluster_row) > 0) {
+    slopes_cluster2_top7500[cpg] <- slopes_cluster1_top7500[cpg] + coef_table[inter_row, "Estimate"]
+    p_values_age_top7500[cpg]    <- coef_table["Age", "Pr(>|t|)"]
+    p_values_clust_top7500[cpg]  <- coef_table[cluster_row, "Pr(>|t|)"]
+    p_values_inter_top7500[cpg]  <- coef_table[inter_row, "Pr(>|t|)"]
+  } else {
+    slopes_cluster2_top7500[cpg] <- NA
+    p_values_age_top7500[cpg]    <- NA
+    p_values_clust_top7500[cpg]  <- NA
+    p_values_inter_top7500[cpg]  <- NA
+  }
+}
+
+adj_p_values_inter_top7500 <- p.adjust(p_values_inter_top7500, method = "BH")
+
+cluster_results_top7500 <- data.frame(
+  Cpg_ids              = top7500_cpgs,
+  Slope_Cluster_1      = slopes_cluster1_top7500,
+  Slope_Cluster_2      = slopes_cluster2_top7500,
+  P_Value_Age          = p_values_age_top7500,
+  P_Value_Cluster_Diff = p_values_clust_top7500, 
+  P_Value_Interaction  = p_values_inter_top7500,   
+  Adj_P_Value_Inter    = adj_p_values_inter_top7500,
+  stringsAsFactors     = FALSE
+)
+
+cluster_results_top7500 <- cluster_results_top7500[order(cluster_results_top7500$Adj_P_Value_Inter), ]
+head(cluster_results_top7500, 15)
+
+# Filter for significant interaction loci within the tumor cluster analysis
+significant_inter_clusters <- cluster_results_top7500$Cpg_ids[cluster_results_top7500$Adj_P_Value_Inter < 0.05]
+
+cat("Screening for significant Age × Cluster interaction effects (FDR < 0.05):\n")
+if (length(significant_inter_clusters) > 0) {
+  print(significant_inter_clusters)
+} else {
+  cat("No values\n\n")
+  cat("No differences in age dynamics between clusters. The slopes of age-dependent\n",
+      "methylation trajectories are statistically parallel between the identified tumor subtypes.\n")
+}
+```
+
+Static age-correlared difference between clusters?
+
+```{r}
+cluster_results_top7500$Adj_P_Value_Cluster <- p.adjust(cluster_results_top7500$P_Value_Cluster_Diff, method = "BH")
+
+static_results_top7500 <- cluster_results_top7500[order(cluster_results_top7500$Adj_P_Value_Cluster), ]
+
+cat("Top CpGs with highest static difference between clusters: \n")
+
+# Cpg_ids with FDR < 0.05
+significant_static_cpgs <- static_results_top7500$Cpg_ids[static_results_top7500$Adj_P_Value_Cluster < 0.05]
+
+# list or no values
+if (length(significant_static_cpgs) > 0) {
+  # list (if exists)
+  print(significant_static_cpgs)
+} else {
+  cat(" No values\n")
+}
+```
+
+Many CpGs are more or less age-correlated. Are there any CpGs, which completely do not correlate with age?
+Truly conservative markers:
+
+```{r}
+# Bonferroni criterium fixation
+alpha_global <- 0.05
+target_features <- 1000 
+
+# one limit for all top data pools
+bonferroni_fixed <- alpha_global / target_features # 0.00005 (5e-05)
+
+cat(" Hierarchical analysis of conservative markers: ")
+
+cat("\n\n Top-50 (Bonferroni limit: ", bonferroni_fixed, ")]\n")
+
+conservative_top50 <- subset(
+  regression_results_top50, 
+  P_Value_Interaction > 0.5 & 
+  P_Value_Age > 0.5         & 
+  P_Value_Group_Diff < bonferroni_fixed
+)
+
+if (nrow(conservative_top50) > 0) {
+  print(conservative_top50[order(conservative_top50$P_Value_Group_Diff), ])
+} else {
+  cat(" No values \n")
+}
+
+cat("\n Top-250 (Bonferroni limit: ", bonferroni_fixed, ")]\n")
+
+conservative_top250 <- subset(
+  regression_results_top250, 
+  P_Value_Interaction > 0.5 & 
+  P_Value_Age > 0.5         & 
+  P_Value_Group_Diff < bonferroni_fixed
+)
+
+if (nrow(conservative_top250) > 0) {
+  print(conservative_top250[order(conservative_top250$P_Value_Group_Diff), ])
+} else {
+  cat(" No values \n")
+}
+
+cat("\n Top-1000 (Bonferroni limit:", bonferroni_fixed, ")]\n")
+
+conservative_top1000 <- subset(
+  regression_results_top1000, 
+  P_Value_Interaction > 0.5 & 
+  P_Value_Age > 0.5         & 
+  P_Value_Group_Diff < bonferroni_fixed
+)
+
+if (nrow(conservative_top1000) > 0) {
+  print(conservative_top1000[order(conservative_top1000$P_Value_Group_Diff), ])
+} else {
+  cat(" No values \n")
+}
+
+```
+
+Plots for the conservative group (potential markers):
+```{r}
+library(ggplot2)
+
+# list of 4 conservative genes
+target_conservative_cpgs <- c("cg20175702", "cg21134232", "cg02088996", "cg15446845")
+
+plot_df <- data.frame(
+  Age = samples_relevant$Age,
+  Group = as.factor(samples_relevant$Group),
+  stringsAsFactors = FALSE
+)
+
+conservative_plots <- list()
+
+# Biologically relevant titles
+cpg_titles <- c(
+  "cg20175702" = "cg20175702 (IGR, DHS-site)",
+  "cg21134232" = "cg21134232 (HOXA3, 5'UTR-shore)",
+  "cg02088996" = "cg02088996 (LOC285954, Enhancer)",
+  "cg15446845" = "cg15446845 (IGR, OpenSea)"
+)
+
+# 4 plots
+for (i in 1:length(target_conservative_cpgs)) {
+  cpg <- target_conservative_cpgs[i]
+  
+  # differential methylation data
+  plot_df$Beta <- as.numeric(diffmeth_beta_matrix[cpg, colnames(diffmeth_beta_matrix)])
+  clean_plot_df <- na.omit(plot_df)
+  
+  # Normal vs Tumor
+  p <- ggplot(clean_plot_df, aes(x = Age, y = Beta, color = Group, fill = Group)) +
+    geom_point(size = 2, alpha = 0.8) + # Patients
+    
+    geom_smooth(method = "lm", se = TRUE, alpha = 0.15) +  # Trendline
+    
+    scale_color_manual(values = c("Normal" = "#00bfc4", "Tumor" = "#e82b00")) + 
+    scale_fill_manual(values = c("Normal" = "#00bfc4", "Tumor" = "#e82b00")) +
+    
+    theme_minimal(base_size = 12) + 
+    dark_theme +
+    theme(
+      legend.position = "right",
+      plot.title = element_text(face = "bold", size = 13)
+    ) +
+    labs(
+      title = paste("ß-value ~ Age Linear regression model for", cpg_titles[cpg]), 
+      x = "Patient Age (Years)", 
+      y = "DNA Methylation Level (ß-value)",
+      color = "Tissue Type",
+      fill = "Tissue Type"
+    )
+  conservative_plots[[paste0("p_cons_", i)]] <- p
+}
+
+p_cons_1 <- conservative_plots[["p_cons_1"]]
+p_cons_2 <- conservative_plots[["p_cons_2"]]
+p_cons_3 <- conservative_plots[["p_cons_3"]]
+p_cons_4 <- conservative_plots[["p_cons_4"]]
+
+p_cons_1
+p_cons_2
+p_cons_3
+p_cons_4
+
+```
+Genes corresponding to conservative CpGs:
+```{r}
+final_conservative_cpgs <- c("cg20175702", "cg21134232", "cg02088996", "cg15446845")
+
+probe.features[final_conservative_cpgs, ]
+
+```
+-------------------------------------------------------------------------------------------------------------------------------
+## Investigating tumor subtypes: CIMP/MSI for selected genes
+**Author: Sofia**
+
+Top-7 on 7500 (sorted by p-value interaction)
+
+```{r}
+library(ggplot2)
+library(matrixStats)
+
+# Separation of top-7 after Illumina Categorisation
+# CIMP: promoter regions on CpG islands
+top7_cimp_probes <- c("cg07663789") # Gene NPR3 (Island, TSS1500)
+
+# MSI-Drift: gene bodies in OpenSea regions
+top7_msi_probes  <- c("cg13375629", "cg19436270", "cg02943305", "cg19707677") # SDK1, CSMD3, CCDC129, C4BPB
+# Loci cg07275552 and cg21367907 excluded as IGR (intergenic regions)
+
+all_samples_ids <- colnames(diffmeth_beta_matrix)
+
+# Calculation for confidence top-7:
+# CIMP-Score: direct beta-value mapping
+cimp_top7 <- as.numeric(diffmeth_beta_matrix[top7_cimp_probes, all_samples_ids])
+
+msi_sub_matrix <- as.matrix(diffmeth_beta_matrix[top7_msi_probes, all_samples_ids])
+msi_top7 <- colSds(msi_sub_matrix, na.rm = TRUE)
+
+# Construct baseline data frame
+profiles_top7 <- data.frame(
+  Sample_ID = all_samples_ids,
+  Group     = as.factor(samples_relevant$Group), # Tumor vs Normal
+  Age       = samples_relevant$Age,
+  CIMP      = cimp_top7,
+  MSI_Drift = msi_top7,
+  stringsAsFactors = FALSE
+)
+
+# Isolate 30 tumor samples for baseline cluster comparison
+tumor_indices_7 <- which(samples_relevant$Group == "Tumor")
+tumor_top7 <- profiles_top7[tumor_indices_7, ]
+tumor_top7$Cluster <- as.factor(cluster_top7500[tumor_indices_7])
+
+cat(" Intercluster baseline comparison for Top-7 (Confounded Raw Data) \n\n")
+
+# Mann-Whitney (Wilcoxon) test for CIMP (top-7)
+wilcox_cimp_7 <- wilcox.test(CIMP ~ Cluster, data = tumor_top7)
+cat(" CIMP (NPR3) comparison between Cluster 1 and Cluster 2:\n")
+cat("   p-value (Wilcoxon test):", formatC(wilcox_cimp_7$p.value, format = "e", digits = 5), "\n\n")
+
+# Mann-Whitney (Wilcoxon) test for MSI (top-7)
+wilcox_msi_7 <- wilcox.test(MSI_Drift ~ Cluster, data = tumor_top7)
+cat(" MSI drift between (SDK1, CSMD3...) Cluster 1 and Cluster 2:\n")
+cat(" p-value (Wilcoxon test):", formatC(wilcox_msi_7$p.value, format = "e", digits = 5), "\n\n")
+
+# Boxplots demonstrating confounded baseline profiles
+p_box_cimp7 <- ggplot(tumor_top7, aes(x = Cluster, y = CIMP, fill = Cluster)) + 
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) + 
+  geom_jitter(width = 0.2, color = "white", alpha = 0.6) + 
+  scale_fill_manual(values = c("1" = "#00bfc4", "2" = "#e82b00")) + 
+  theme_minimal() + 
+  dark_theme + 
+  labs( 
+    title = "Top-7 FDR: Raw Methylation Profile (NPR3 Promoter) by Clusters", 
+    subtitle = "Unadjusted single-locus CIMP marker prone to age-confounding", 
+    x = "Tumor Cluster", 
+    y = "Top-7 FDR: NPR3 Methylation Level ß-value (CIMP marker)" 
+  ) +
+ theme( 
+    plot.subtitle = element_text(color = "#aaaaaa", size = 10, face = "italic") 
+  )
+
+p_box_msi7 <- ggplot(tumor_top7, aes(x = Cluster, y = MSI_Drift, fill = Cluster)) + 
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) + 
+  geom_jitter(width = 0.2, color = "white", alpha = 0.6) + 
+  scale_fill_manual(values = c("1" = "#00bfc4", "2" = "#e82b00")) + 
+  theme_minimal() + 
+  dark_theme + 
+    labs(
+    title = "Top-7 FDR: Target OpenSea Loci Heterogeneity by Clusters (MSI markers)", 
+    subtitle = "Unadjusted 4-CpG variance acting as a surrogate mitotic clock marker", 
+    x = "Tumor Cluster", 
+    y = "Top-7 FDR: Methylation Heterogeneity 4-CpG SD (MSI markers)" 
+  ) +
+  theme(
+    plot.subtitle = element_text(color = "#aaaaaa", size = 10, face = "italic")
+  )
+
+print(p_box_cimp7)
+print(p_box_msi7)
+
+```
+
+Conservative group MSI/CIMP markers:
+
+```{r}
+library(ggplot2)
+library(matrixStats)
+
+# Separation for Illumina Categorisation
+# CIMP: promoter regulatory region (HOXA3)
+cons_cimp_probes <- c("cg21134232") 
+
+# MSI-Drift: OpenSea regions (IGR and gene body LOC285954)
+cons_msi_probes  <- c("cg20175702", "cg02088996", "cg15446845")
+
+all_samples_ids <- colnames(diffmeth_beta_matrix)
+
+# Calculation for conservative pool
+# CIMP-Score: promoter HOXA3 south shore beta-value
+cimp_cons <- as.numeric(diffmeth_beta_matrix[cons_cimp_probes, all_samples_ids])
+
+msi_sub_matrix_cons <- as.matrix(diffmeth_beta_matrix[cons_msi_probes, all_samples_ids])
+msi_cons <- colSds(msi_sub_matrix_cons, na.rm = TRUE)
+
+# Data frame for conservatives
+profiles_conservative <- data.frame(
+  Sample_ID = all_samples_ids,
+  Group     = as.factor(samples_relevant$Group), # Tumor vs Normal
+  Age       = samples_relevant$Age,
+  CIMP      = cimp_cons,
+  MSI_Drift = msi_cons,
+  stringsAsFactors = FALSE
+)
+
+# Separation of 30 tumor samples for baseline cluster comparison
+tumor_indices_cons <- which(samples_relevant$Group == "Tumor")
+tumor_cons <- profiles_conservative[tumor_indices_cons, ]
+tumor_cons$Cluster <- as.factor(cluster_top1000[tumor_indices_cons]) 
+
+cat(" Intercluster analysis for highly conservative group (top-4 Bonferroni): \n\n")
+
+# Mann-Whitney (Wilcoxon) test for CIMP (Conservative)
+wilcox_cimp_cons <- wilcox.test(CIMP ~ Cluster, data = tumor_cons)
+cat(" CIMP (HOXA3 promoter) on Cluster 1 and Cluster 2:\n")
+cat("   p-value (Wilcoxon test):", formatC(wilcox_cimp_cons$p.value, format = "e", digits = 5), "\n\n")
+
+# Mann-Whitney (Wilcoxon) test for MSI (Conservative)
+wilcox_msi_cons <- wilcox.test(MSI_Drift ~ Cluster, data = tumor_cons)
+cat(" OpenSea drift MSI on Cluster 1 and Cluster 2:\n")
+cat("   p-value (Wilcoxon test):", formatC(wilcox_msi_cons$p.value, format = "e", digits = 5), "\n\n")
+
+# Boxplots demonstrating age-invariant profile for Conservative Core
+p_box_cimp_cons <- ggplot(tumor_cons, aes(x = Cluster, y = CIMP, fill = Cluster)) + 
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) + 
+  geom_jitter(width = 0.2, color = "white", alpha = 0.6) + 
+  scale_fill_manual(values = c("1" = "#00bfc4", "2" = "#e82b00")) + 
+  theme_minimal() + 
+  dark_theme + 
+  labs( 
+    title = "Age-Invariant Conservative Pool: Raw Methylation Profile (HOXA3, CIMP marker)", 
+    subtitle = "Analysis executed strictly on 30 Tumor Samples showing baseline cluster equality", 
+    x = "Tumor Cluster", 
+    y = "Top-4 Bonferroni: HOXA3 Methylation Level ß-value (CIMP marker)" 
+  ) +
+  theme( 
+    plot.subtitle = element_text(color = "#aaaaaa", size = 10, face = "italic") 
+  )
+
+p_box_msi_cons <- ggplot(tumor_cons, aes(x = Cluster, y = MSI_Drift, fill = Cluster)) + 
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) + 
+  geom_jitter(width = 0.2, color = "white", alpha = 0.6) + 
+  scale_fill_manual(values = c("1" = "#00bfc4", "2" = "#e82b00")) + 
+  theme_minimal() + 
+  dark_theme + 
+  labs(
+    title = "Age-Invariant Conservative Pool: Target OpenSea Loci Heterogeneity (MSI markers)", 
+    subtitle = "Analysis executed strictly on 30 Tumor Samples showing baseline cluster equality", 
+    x = "Tumor Cluster", 
+    y = "Top-4 Bonferroni: Loci Methylation Heterogeneity 3-CpG SD (MSI markers)" 
+  ) +
+  theme( 
+    plot.subtitle = element_text(color = "#aaaaaa", size = 10, face = "italic") 
+  )
+
+print(p_box_cimp_cons)
+print(p_box_msi_cons)
+
+```
+
+Investigating external confounding factors such as Biological sex and Age:
+
+```{r}
+# Patient IDs
+tumor_patient_ids <- colnames(diffmeth_beta_matrix)[tumor_idx]
+
+to_short_id <- function(id_vector) {
+  hyphenated <- gsub("[.]", "-", id_vector)  # . to -
+  lowercased <- tolower(hyphenated)
+  return(substr(lowercased, 1, 12))
+}
+
+matrix_ids_short <- to_short_id(tumor_patient_ids)
+samples_ids_short <- to_short_id(samples$TCGA.ID)
+
+# matrix and samples related
+match_samples_idx <- match(matrix_ids_short, samples_ids_short)
+
+clean_sex_vector <- as.factor(samples$Predicted.Sex[match_samples_idx])
+clean_age_vector <- samples_relevant$Age[tumor_idx]
+
+# resulting dataframe
+clinical_compare_df <- data.frame(
+  Cluster = as.factor(cluster_top1000[tumor_idx]),
+  Age_Years = clean_age_vector,
+  Sex = clean_sex_vector,
+  stringsAsFactors = FALSE
+)
+
+# table of contingency for predicted sex:
+df_for_sex <- clinical_compare_df[!is.na(clinical_compare_df$Sex) & clinical_compare_df$Sex != "", ]
+sex_table <- table(df_for_sex$Cluster, df_for_sex$Sex)
+
+print("Table of contingency: Predicted Sex vs Cluster):")
+print(sex_table)
+
+# Fischer test
+if (nrow(sex_table) >= 2 && ncol(sex_table) >= 2) {
+  if (all(dim(sex_table) == c(2, 2))) {
+    sex_fisher <- fisher.test(sex_table)
+    print(paste("Fisher's Exact Test P-value for Predicted Sex:", round(sex_fisher$p.value, 5)))
+  } else {
+    sex_fisher <- fisher.test(sex_table, simulate.p.value = TRUE)
+    print(paste("Fisher's Exact Test (Simulated) P-value:", round(sex_fisher$p.value, 5)))
+  }
+} else {
+  cat("\n[Error] Table es empty. Fischer exact test not possible.\n")
+}
+
+# Welch t-test for age
+df_for_age <- clinical_compare_df[!is.na(clinical_compare_df$Age_Years), ]
+if (length(unique(df_for_age$Cluster)) == 2) {
+  age_ttest <- t.test(Age_Years ~ Cluster, data = df_for_age)
+  print("Age comparison results:")
+  print(paste("Welch t-test P-value for Age:", round(age_ttest$p.value, 5)))
+}
+```
+
+What is mean age for each cluster?
+```{r}
+# Mean chronological age per tumor cluster
+
+# Isolate age data for each cluster
+age_cluster1 <- df_for_age$Age_Years[df_for_age$Cluster == "1"]
+age_cluster2 <- df_for_age$Age_Years[df_for_age$Cluster == "2"]
+
+# Means and standard deviations
+mean_age_c1 <- mean(age_cluster1, na.rm = TRUE)
+sd_age_c1   <- sd(age_cluster1, na.rm = TRUE)
+
+mean_age_c2 <- mean(age_cluster2, na.rm = TRUE)
+sd_age_c2   <- sd(age_cluster2, na.rm = TRUE)
+
+cat(paste(" Cluster 1 Mean Age: ", round(mean_age_c1, 2), "years (SD =", round(sd_age_c1, 2), ")\n"))
+cat(paste(" Cluster 2 Mean Age: ", round(mean_age_c2, 2), "years (SD =", round(sd_age_c2, 2), ")\n\n"))
+
+# Calculate and report the absolute biological gap between cohorts
+absolute_gap <- abs(mean_age_c1 - mean_age_c2)
+cat(paste("  Absolute biological age gap between cohorts:", round(absolute_gap, 2), "years\n"))
+
+```
+On 7500, age gap is not significant, but what is the influence on top-7 loci?
+
+Correcting age gap for top-7 (ANCOVA analysis, linear regression with elimination of covariate)
+with  biological explanation (pure age-dependent vs two-component)
+
+```{r}
+library(matrixStats)
+
+tumor_idx <- which(samples_relevant$Group == "Tumor")
+tumor_samples_ids <- colnames(diffmeth_beta_matrix)[tumor_idx]
+
+top7_cpg_ids <- c("cg13375629", "cg07663789", "cg19436270", "cg07275552", "cg19707677", "cg21367907", "cg02943305")
+top7_gene_names <- c("SDK1", "NPR3", "CSMD3", "IGR (Chr5)", "C4BPB", "IGR (Chr10)", "CCDC129")
+
+cat("Deconvolution of coeffect for top-7 (ANCOVA) \n\n")
+
+for (i in 1:length(top7_cpg_ids)) {
+  cpg <- top7_cpg_ids[i]
+  gene <- top7_gene_names[i]
+  
+  local_ancova_df <- data.frame(
+    Cluster = as.factor(cluster_top7500[tumor_idx]),
+    Age = samples_relevant$Age[tumor_idx],
+    Beta = as.numeric(diffmeth_beta_matrix[cpg, tumor_samples_ids]),
+    stringsAsFactors = FALSE
+  )
+  
+  ancova_model <- lm(Beta ~ Age + Cluster, data = local_ancova_df)
+  anova_table <- anova(ancova_model)
+  
+  p_age <- anova_table["Age", "Pr(>F)"]
+  p_cluster <- anova_table["Cluster", "Pr(>F)"]
+  
+  cat(" \n")
+  cat(" Locus analysis:", cpg, "(Gene:", gene, ")\n")
+  cat(" \n")
+  cat(" Chronological age effect (p-value):     ", formatC(p_age, format = "e", digits = 5), "\n")
+  cat(" Pure inner cluster influence (p-value): ", formatC(p_cluster, format = "f", digits = 5), "\n")
+  
+  if (p_cluster < 0.05 && p_age < 0.05) {
+    cat(" Conclusion: Two-component marker. Locus related to age, but has autonomous significance.\n\n")
+  } else if (p_age < 0.05 && p_cluster >= 0.05) {
+    cat(" Conclusion: Pure biological clock. Signal is suppressed by 8-year age gap.\n\n")
+  } else {
+    cat(" Conclusion: Wider dataset needed for final profile.\n\n")
+  }
+}
+```
+
+Boxplots CIMP/MSI methylation phenotypes after age correction:
+```{r}
+library(ggplot2)
+library(matrixStats)
+
+top7_cimp_probes <- c("cg07663789") # NPR3 (Island, TSS1500)
+top7_msi_probes  <- c("cg13375629", "cg19436270", "cg02943305", "cg19707677") # SDK1, CSMD3, CCDC129, C4BPB
+
+all_samples_ids <- colnames(diffmeth_beta_matrix)
+tumor_indices <- which(samples_relevant$Group == "Tumor")
+tumor_samples <- all_samples_ids[tumor_indices]
+
+cimp_values <- as.numeric(diffmeth_beta_matrix[top7_cimp_probes, tumor_samples])
+
+msi_sub_matrix  <- as.matrix(diffmeth_beta_matrix[top7_msi_probes, tumor_samples])
+msi_values  <- colSds(msi_sub_matrix, na.rm = TRUE)
+
+clean_top7_df <- data.frame(
+  Cluster = as.factor(cluster_top7500[tumor_indices]),
+  Age     = samples_relevant$Age[tumor_indices],
+  CIMP_Index = cimp_values,
+  MSI_Index  = msi_values,
+  stringsAsFactors = FALSE
+)
+
+# Direct ANCOVA on the CIMP index (NPR3)
+model_cimp_final  <- lm(CIMP_Index ~ Age + Cluster, data = clean_top7_df)
+anova_cimp_final  <- anova(model_cimp_final)
+p_cluster_cimp_f  <- anova_cimp_final["Cluster", "Pr(>F)"]
+
+# Run direct ANCOVA on the MSI index (4-CpG sd variance)
+model_msi_final   <- lm(MSI_Index ~ Age + Cluster, data = clean_top7_df)
+anova_msi_final   <- anova(model_msi_final)
+p_cluster_msi_f   <- anova_msi_final["Cluster", "Pr(>F)"]
+
+cat("Cleanedup plots for high-reliable top-7 group (Strict Composite ANCOVA Verification): \n\n")
+cat("Composite CIMP Index Age-Adjusted Cluster p-value:", formatC(p_cluster_cimp_f, format = "e", digits = 5), "\n")
+cat("Composite MSI Index Age-Adjusted Cluster p-value: ", formatC(p_cluster_msi_f, format = "e", digits = 5), "\n\n")
+
+# Plot 1: CIMP-marker phenotype after cleaning
+
+p_cimp_final <- ggplot(clean_top7_df, aes(x = Cluster, y = CIMP_Index, fill = Cluster)) + 
+  geom_boxplot(alpha = 0.7, outlier.shape = NA, width = 0.5, color = "white") + 
+  geom_jitter(width = 0.15, size = 2, color = "white", alpha = 0.5) + 
+  scale_fill_manual(values = c("1" = "#00bfc4", "2" = "#e82b00")) + 
+  theme_minimal(base_size = 12) + 
+  dark_theme + 
+  labs( 
+    title = "Top-7 FDR: Target CIMP Profile (NPR3 Promoter), Age Excluded", 
+    # DYNAMIC SUBTITLE: Automatically injects the precise calculated p-value
+    subtitle = paste0("Age-Adjusted Composite ANCOVA p-value = ", formatC(p_cluster_cimp_f, format = "f", digits = 5)),
+    x = "Intra-Tumor Cluster (N=30)", 
+    y = "Age-Adjusted CIMP Score (NPR3 Promoter ß-value)" 
+  ) +
+  theme(plot.subtitle = element_text(color = "#aaaaaa", size = 10, face = "italic"))
+
+# Plot 2: Composite Opensea MSI-marker phenotype after cleaning
+signif_mark <- if (p_cluster_msi_f < 0.05) "(*)" else "(n.s.)"
+
+p_msi_final <- ggplot(clean_top7_df, aes(x = Cluster, y = MSI_Index, fill = Cluster)) + 
+  geom_boxplot(alpha = 0.7, outlier.shape = NA, width = 0.5, color = "white") + 
+  geom_jitter(width = 0.15, size = 2, color = "white", alpha = 0.5) + 
+  scale_fill_manual(values = c("1" = "#00bfc4", "2" = "#e82b00")) + 
+  theme_minimal(base_size = 12) + 
+  dark_theme + 
+  labs( 
+    title = "Top-7 FDR: Invariant OpenSea Loci Profile, Age Excluded", 
+    # Dynamic subtitle with mathematically consolidated p-value
+    subtitle = paste0("Age-Adjusted Consolidated ANCOVA p-value = ", formatC(p_cluster_msi_f, format = "f", digits = 5), " ", signif_mark), 
+    x = "Intra-Tumor Cluster (N=30)", 
+    y = "Age-Adjusted MSI Drift Index (Within-Patient 4-CpG SD)" 
+  ) +
+  theme(plot.subtitle = element_text(color = "#aaaaaa", size = 10, face = "italic"))
+
+print(p_cimp_final)
+print(p_msi_final)
+```
+
+Conclusions about biological dependance of selected markers:
+```{r}
+# Final report for verified age-associated markers:
+
+subtype_report <- data.frame(
+  Cpg_id         = c("cg13375629", "cg07663789", "cg19436270", "cg07275552", "cg19707677", "cg21367907", "cg02943305"),
+  Gene_Symbol    = c("SDK1", "NPR3", "CSMD3", "IGR", "C4BPB", "IGR", "CCDC129"),
+  Genomic_Region = c("Body / OpenSea", "TSS1500 / Island", "Body / OpenSea", "OpenSea", "Body / OpenSea", "OpenSea", "Body / OpenSea"),
+
+  Biological_Phenotype = c(
+    "Age-correlated cluster-associated locus",
+    "Promoter island cluster-associated locus (CIMP marker)",
+    "Age-correlated locus with non-significant cluster effect",
+    "Intergenic age-correlated cluster-associated locus",
+    "Age-correlated locus with non-significant cluster effect",
+    "Intergenic age-correlated locus with non-significant cluster effect",
+    "Cluster-associated open-sea heterogeneity locus"
+  ),
+  
+  ANCOVA_Tumor_Cluster_P = c(
+    "p_cluster = 0.01125 (Statistically significant, age-independent cluster effect)",
+    "p_cluster = 0.01656 (Statistically significant, age-independent cluster effect)",
+    "p_cluster = 0.31580 (Not significant, variance fully accounted for by continuous age factor)",
+    "p_cluster = 0.01554 (Statistically significant, age-independent cluster effect)",
+    "p_cluster = 0.93971 (Not significant, variance fully accounted for by continuous age factor)",
+    "p_cluster = 0.11187 (Not significant, variance fully accounted for by continuous age factor)",
+    "p_cluster = 0.00860 (Statistically significant, age-independent cluster effect)"
+  ),
+  stringsAsFactors = FALSE
+)
+
+cat(" Validated intra-tumor heterogeneity drivers (Top-7500 pool)\n")
+print(subtype_report)
+cat("\n\n")
+```
+
+```{r}
+# for age-invariant biomarkers from top-1000:
+
+diagnostic_report <- data.frame(
+  Cpg_id         = c("cg20175702", "cg21134232", "cg02088996", "cg15446845"),
+  Gene_Symbol    = c("IGR", "HOXA3", "LOC285954", "IGR"),
+  Genomic_Region = c("OpenSea (DHS-site)", "5'UTR / S_Shore", "Body / OpenSea (Enhancer)", "OpenSea"),
+  
+  Biological_Phenotype = c(
+    "Age-invariant candidate tumor marker",
+    "Developmental locus with age-invariant methylation profile",
+    "Age-invariant candidate enhancer marker",
+    "Age-invariant candidate open-sea marker"
+  ),
+
+  Baseline_Inter_Cluster_P = c(
+    "p_wilcox = 0.18534 (No statistically significant differences detected between subsets)",
+    "p_wilcox = 0.18534 (No statistically significant differences detected between subsets)",
+    "p_wilcox = 0.18534 (No statistically significant differences detected between subsets)",
+    "p_wilcox = 0.18534 (No statistically significant differences detected between subsets)"
+  ),
+  stringsAsFactors = FALSE
+)
+
+cat("Age-invariant cardidate tumor diagnostic markers (Top-1000 Bonferroni Filter)\n")
+print(diagnostic_report)
+```
+
+Single boxplots for double-related CpGs after age factor correction:
+```{r}
+library(ggplot2)
+library(matrixStats)
+
+tumor_idx <- which(samples_relevant$Group == "Tumor")
+tumor_samples_ids <- colnames(diffmeth_beta_matrix)[tumor_idx]
+
+# 4 markers in top-7 with individual significance (ANCOVA)
+target_leaders <- c("cg13375629", "cg07663789", "cg02943305", "cg07275552")
+
+gene_titles <- c(
+  "cg13375629" = "SDK1 (Body / OpenSea), MSI marker",
+  "cg07663789" = "NPR3 (TSS1500 / Island), CIMP marker",
+  "cg02943305" = "CCDC129 (Body / OpenSea), MSI marker",
+  "cg07275552" = "IGR (OpenSea / Chr5), MSI marker"
+)
+
+ancova_subtitles <- c(
+  "cg13375629" = "Age-Adjusted ANCOVA p-value = 0.01125",
+  "cg07663789" = "Age-Adjusted ANCOVA p-value = 0.01656",
+  "cg02943305" = "Age-Adjusted ANCOVA p-value = 0.00860",
+  "cg07275552" = "Age-Adjusted ANCOVA p-value = 0.01554"
+)
+
+y_axis_labels <- c(
+  "cg13375629" = "SDK1 Methylation Level ß-value",
+  "cg07663789" = "NPR3 Methylation Level ß-value",
+  "cg02943305" = "CCDC129 Methylation Level ß-value",
+  "cg07275552" = "IGR Methylation Level ß-value"
+)
+
+plot_base_df <- data.frame(
+  Cluster = as.factor(cluster_top7500[tumor_idx]),
+  stringsAsFactors = FALSE
+)
+
+# Boxplots generation loop for the 4 autonomous leaders:
+for (cpg in target_leaders) {
+  # Map beta values for current locus
+  plot_base_df$Beta <- as.numeric(diffmeth_beta_matrix[cpg, tumor_samples_ids])
+  clean_df <- na.omit(plot_base_df)
+  
+  # Independent ggplot construction
+  p_box <- ggplot(clean_df, aes(x = Cluster, y = Beta, fill = Cluster)) +
+    geom_boxplot(alpha = 0.7, outlier.shape = NA, width = 0.5, color = "white") +
+    geom_jitter(width = 0.15, size = 2, color = "white", alpha = 0.5) +
+    scale_fill_manual(values = c("1" = "#00bfc4", "2" = "#e82b00")) +
+    theme_minimal(base_size = 12) +
+    dark_theme +
+    theme(
+      legend.position = "none",
+      plot.title = element_text(face = "bold", size = 12),
+      plot.subtitle = element_text(color = "#aaaaaa", size = 10, face = "italic", family = "mono"),
+      panel.grid.major.x = element_blank()
+    ) +
+    labs(
+      title = paste("Intra-Tumor Heterogeneity Marker:", gene_titles[cpg]),
+      subtitle = ancova_subtitles[cpg],
+      x = "Intra-Tumor Cluster (N=30)",
+      y = y_axis_labels[cpg] # Automatically injects the correct CIMP or MSI marker label
+    )
+  
+  print(p_box)
+}
+
+```
