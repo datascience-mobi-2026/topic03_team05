@@ -10,7 +10,21 @@ Colon adenocarcinoma (COAD) is one of the most common and deadliest cancers worl
 
 Can a reduced set of differentially methylated CpGs preserve the global methylation structure of COAD tumors?
 Project Update
+## Dataset
+The data used in this project were obtained from The Cancer Genome Atlas (TCGA) and comprise genome-wide DNA methylation profiles from patients with Colon Adenocarcinoma (COAD). Methylation levels were measured using the Illumina HumanMethylation450 BeadChip, which quantifies the methylation status of over 450,000 CpG sites across the human genome.
+
+The dataset consisted of the following components:
+
+DNA methylation matrix containing β-values (range 0-1) for each CpG site across all samples.
+Sample sheet providing sample metadata, including sample identifiers and tissue classification (tumor or normal).
+Illumina 450K annotation file containing genomic information for each CpG site.
+
+For this analysis, 60 samples were included:
+
+30 primary tumor samples
+30 matched normal tissue samples
 ## Workflow
+
 ### Data Preparation
 
 - Converted methylation beta values into a numeric matrix
