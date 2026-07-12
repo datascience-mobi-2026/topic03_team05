@@ -21,8 +21,8 @@ Illumina 450K annotation file containing genomic information for each CpG site.
 
 For this analysis, 60 samples were included:
 
-30 primary tumor samples
-30 matched normal tissue samples
+- 30 primary tumor samples
+- 30 matched normal tissue samples
 ## Workflow
 
 ### Data Preparation
