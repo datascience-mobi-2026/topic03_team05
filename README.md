@@ -29,7 +29,7 @@ The analysis was performed using the provided R environment.
 
 1. Download or clone the repository.
 2. Open the project in RStudio.
-3. Load the provided R environment.
+3. The R environment required to run the code and reproduce the analysis can be downloaded from the following link: https://heibox.uni-heidelberg.de/d/236db0e22dd04370bbad/
 4. Open the RMarkdown file.
 5. Run the code from top to bottom.
 
