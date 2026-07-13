@@ -2184,9 +2184,9 @@ Sample Sheet usage:
 ```{r}
 # Pick only relevant variables
 samples_relevant <- samples[, c(
-  "TCGA.ID",
+  "TCGA ID",
   "Type",
-  "Days.to.birth"
+  "Days to birth"
 )]
 
 # Rename
@@ -3010,7 +3010,7 @@ Investigating external confounding factors such as Biological sex and Age:
 ```{r}
 # Patient IDs
 tumor_patient_ids <- colnames(diffmeth_beta_matrix)[tumor_idx]
-
+colnames(samples) <- gsub(" ", ".", colnames(samples))
 to_short_id <- function(id_vector) {
   hyphenated <- gsub("[.]", "-", id_vector)  # . to -
   lowercased <- tolower(hyphenated)
