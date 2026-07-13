@@ -84,7 +84,7 @@ Can a reduced set of differentially methylated CpGs preserve the global methylat
 - Performed PCA using all CpGs
 - Performed PCA using significantly differentially methylated CpGs
 - Compared global methylation structure between tumor and normal samples
-- 
+
 ### Tumor Subgroups
 - Performed clustering analysis
 - Investigated potential methylation-based tumor subgroups
